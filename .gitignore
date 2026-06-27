@@ -1,0 +1,88 @@
+# ==========================================
+# 1. GENERAL / OS SPECIFIC
+# ==========================================
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+Thumbs.db
+desktop.ini
+*.log
+*.swp
+*.bak
+
+# ==========================================
+# 2. DEPENDENCIES (Global for all folders)
+# ==========================================
+assets/
+node_modules/
+jspm_packages/
+.npm
+.eslintcache
+.stylelintcache
+
+# ==========================================
+# 3. ENVIRONMENT & SECRETS
+# ==========================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+backend/.env
+frontend/back_office_web/.env
+frontend/front_office_mobile/.env
+
+# ==========================================
+# 4. BACKEND (Node.js)
+# ==========================================
+backend/dist/
+backend/build/
+backend/out/
+backend/coverage/
+backend/.nyc_output
+backend/uploads/
+
+# ==========================================
+# 5. FRONTEND WEB (React)
+# ==========================================
+frontend/back_office_web/build/
+frontend/back_office_web/dist/
+frontend/back_office_web/coverage/
+frontend/back_office_web/.pnp
+frontend/back_office_web/.pnp.js
+
+# ==========================================
+# 6. FRONTEND MOBILE (React Native)
+# ==========================================
+# General Mobile
+frontend/front_office_mobile/coverage/
+frontend/front_office_mobile/.expo/
+frontend/front_office_mobile/dist/
+
+# Android specifics
+frontend/front_office_mobile/android/app/build/
+frontend/front_office_mobile/android/.gradle/
+frontend/front_office_mobile/android/local.properties
+frontend/front_office_mobile/android/app/debug.keystore
+frontend/front_office_mobile/android/app/release-key.keystore
+frontend/front_office_mobile/android/app/*.iml
+
+# iOS specifics
+frontend/front_office_mobile/ios/build/
+frontend/front_office_mobile/ios/DerivedData/
+frontend/front_office_mobile/ios/Pods/
+frontend/front_office_mobile/ios/*.xcworkspace
+frontend/front_office_mobile/ios/userdata/
+frontend/front_office_mobile/ios/*.xcuserstate
+
+# ==========================================
+# 7. IDE / EDITORS
+# ==========================================
+assets/
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace

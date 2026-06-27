@@ -1,0 +1,608 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  SafeAreaView
+} from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { api } from '../services/api';
+import { GlobalHeader, SectionTitle } from '../components/PageHeader';
+
+const DAYS_ORDER = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+const TYPE_COLORS = {
+  TP: { bg: '#fee2e2', text: '#dc2626', border: '#fca5a5' }, // Red
+  TD: { bg: '#fef3c7', text: '#d97706', border: '#fcd34d' }, // Yellow
+  Cours: { bg: '#dbeafe', text: '#2563eb', border: '#bfdbfe' }, // Blue
+};
+
+export default function SuiviAcademiqueScreen() {
+  const [activeTab, setActiveTab] = useState('emploi');
+  const [schedule, setSchedule] = useState([]);
+  const [absences, setAbsences] = useState([]);
+  const [courses, setCourses] = useState({ courses: [], library: [] });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadData();
+  }, [activeTab]);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      if (activeTab === 'emploi') {
+        const data = await api.academic.getSchedule();
+        setSchedule(data);
+      } else if (activeTab === 'absences') {
+        const data = await api.academic.getAbsences();
+        setAbsences(data);
+      } else if (activeTab === 'cours') {
+        const data = await api.academic.getCourses();
+        setCourses(data);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleJustify = async (absenceId) => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
+      if (!result.canceled && result.assets?.length > 0) {
+        const file = result.assets[0];
+        await api.academic.justifyAbsence(absenceId, 'Certificat médical', file.uri, file.name);
+        Alert.alert('Succès', 'Justificatif envoyé pour vérification.');
+        loadData();
+      }
+    } catch (e) {
+      Alert.alert('Erreur', 'Échec de l\'envoi du justificatif.');
+    }
+  };
+
+  const groupedSchedule = DAYS_ORDER.reduce((acc, day) => {
+    const items = schedule.filter(s => s.day === day);
+    if (items.length > 0) acc[day] = items;
+    return acc;
+  }, {});
+
+  // Group absences by subject
+  const absencesBySubject = absences.reduce((acc, abs) => {
+    if (!acc[abs.subjectName]) {
+      acc[abs.subjectName] = 0;
+    }
+    acc[abs.subjectName]++;
+    return acc;
+  }, {});
+
+  const justifiedAbsences = absences.filter(a => a.justified || a.status === 'en_cours');
+
+  const tabs = [
+    { key: 'emploi', label: 'Emploi', icon: 'calendar-outline' },
+    { key: 'absences', label: 'Absences', icon: 'alert-circle-outline' },
+    { key: 'cours', label: 'Cours', icon: 'book-outline' },
+  ];
+
+  return (
+    <View style={styles.container}>
+      {/* ── Sticky Header ── */}
+      <GlobalHeader />
+
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* ── Scrollable Section Title & Tabs ── */}
+        <SectionTitle badge="PORTAIL ACADÉMIQUE" title="Suivi Académique" icon="school" />
+
+        {/* Tab Pills */}
+        <View style={styles.tabRow}>
+          {tabs.map(t => (
+            <TouchableOpacity
+              key={t.key}
+              style={[styles.tabPill, activeTab === t.key && styles.tabPillActive]}
+              onPress={() => setActiveTab(t.key)}
+            >
+              <Ionicons
+                name={t.icon}
+                size={18}
+                color={activeTab === t.key ? '#fff' : '#64748b'}
+              />
+              <Text style={[styles.tabLabel, activeTab === t.key && styles.tabLabelActive]}>
+                {t.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {loading ? (
+          <View style={[styles.center, { marginTop: 40 }]}>
+            <ActivityIndicator size="large" color="#dc2626" />
+          </View>
+        ) : (
+          <>
+          {/* Schedule Tab */}
+          {activeTab === 'emploi' && (
+            schedule.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Ionicons name="calendar-outline" size={48} color="#cbd5e1" />
+                <Text style={styles.emptyText}>Aucun emploi du temps disponible</Text>
+              </View>
+            ) : (
+              Object.entries(groupedSchedule).map(([day, items]) => (
+                <View key={day} style={styles.daySection}>
+                  <Text style={styles.dayTitle}>{day.toUpperCase()}</Text>
+                  {items.map((item, i) => {
+                    const typeStyle = TYPE_COLORS[item.type] || TYPE_COLORS.Cours;
+                    return (
+                      <View key={i} style={styles.scheduleCard}>
+                        <View style={styles.scheduleTimeContainer}>
+                          <View style={styles.clockIconContainer}>
+                             <Ionicons name="time-outline" size={14} color="#64748b" />
+                          </View>
+                          <Text style={styles.timeText}>{item.timeStart} - {item.timeEnd}</Text>
+                        </View>
+                        <View style={styles.scheduleBody}>
+                          <View style={styles.scheduleBodyHeader}>
+                             <View style={[styles.typeBadge, { backgroundColor: typeStyle.bg, borderColor: typeStyle.border }]}>
+                               <Text style={[styles.typeText, { color: typeStyle.text }]}>{item.type}</Text>
+                             </View>
+                             <MaterialCommunityIcons name="waveform" size={20} color="#cbd5e1" />
+                          </View>
+                          <Text style={styles.subjectName}>{item.subjectName}</Text>
+                          <View style={styles.scheduleDetailsRow}>
+                            <View style={styles.scheduleDetail}>
+                              <Ionicons name="person-outline" size={12} color="#64748b" />
+                              <Text style={styles.detailText}>{item.teacher}</Text>
+                            </View>
+                            <View style={styles.scheduleDetail}>
+                              <Ionicons name="location-outline" size={12} color="#64748b" />
+                              <Text style={styles.detailText}>{item.room}</Text>
+                            </View>
+                          </View>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              ))
+            )
+          )}
+
+          {/* Absences Tab */}
+          {activeTab === 'absences' && (
+            <View>
+              <View style={styles.absencesHeaderRow}>
+                 <Text style={styles.sectionHeader}>DÉTAIL PAR MATIÈRE</Text>
+                 <TouchableOpacity style={styles.justifierGlobalBtn} onPress={() => Alert.alert('Information', 'Sélectionnez une absence à justifier ou uploadez un document global.')}>
+                    <Ionicons name="document-text-outline" size={16} color="#fff" />
+                    <Text style={styles.justifierGlobalBtnText}>Justifier</Text>
+                 </TouchableOpacity>
+              </View>
+
+              {Object.keys(absencesBySubject).length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Ionicons name="checkmark-circle-outline" size={48} color="#16a34a" />
+                  <Text style={styles.emptyText}>Aucune absence enregistrée</Text>
+                </View>
+              ) : (
+                Object.entries(absencesBySubject).map(([subject, count], i) => (
+                  <View key={i} style={styles.absenceSummaryCard}>
+                    <View style={styles.absenceSummaryLeft}>
+                      <View style={styles.absenceIconContainer}>
+                         <Ionicons name="alert-circle" size={20} color="#dc2626" />
+                      </View>
+                      <Text style={styles.absenceSubjectText}>{subject}</Text>
+                    </View>
+                    <View style={styles.absenceCountBadge}>
+                      <Text style={styles.absenceCountText}>{count} absence{count > 1 ? 's' : ''}</Text>
+                    </View>
+                  </View>
+                ))
+              )}
+
+              <Text style={[styles.sectionHeader, { marginTop: 24 }]}>HISTORIQUE DES JUSTIFICATIONS</Text>
+              {justifiedAbsences.length === 0 ? (
+                 <View style={styles.emptyStateBox}>
+                    <Ionicons name="folder-open-outline" size={32} color="#cbd5e1" />
+                    <Text style={styles.emptyStateBoxText}>Aucun historique de justification</Text>
+                 </View>
+              ) : (
+                 justifiedAbsences.map((abs, i) => (
+                    <View key={i} style={styles.absenceSummaryCard}>
+                      <View style={styles.absenceSummaryLeft}>
+                        <Ionicons name="document-checkmark-outline" size={20} color="#16a34a" />
+                        <View style={{marginLeft: 12}}>
+                          <Text style={styles.absenceSubjectText}>{abs.subjectName}</Text>
+                          <Text style={styles.detailText}>{new Date(abs.date).toLocaleDateString('fr-FR')}</Text>
+                        </View>
+                      </View>
+                      <View style={[styles.statusBadge, abs.justified ? styles.statusBadgeApproved : styles.statusBadgePending]}>
+                         <Text style={[styles.statusBadgeText, abs.justified ? styles.statusBadgeTextApproved : styles.statusBadgeTextPending]}>
+                           {abs.justified ? 'Approuvé' : 'En cours'}
+                         </Text>
+                      </View>
+                    </View>
+                 ))
+              )}
+            </View>
+          )}
+
+          {/* Courses Tab */}
+          {activeTab === 'cours' && (
+            <>
+              {(!courses.courses || courses.courses.length === 0) ? (
+                <View style={styles.emptyState}>
+                  <Ionicons name="book-outline" size={48} color="#cbd5e1" />
+                  <Text style={styles.emptyText}>Aucun cours disponible</Text>
+                </View>
+              ) : (
+                courses.courses.map((subject, idx) => (
+                  <View key={idx} style={styles.courseGroupCard}>
+                    <View style={styles.courseGroupHeader}>
+                       <Text style={styles.courseGroupTitle}>{subject.nom || subject.title || 'Matière'}</Text>
+                       <View style={styles.courseGroupMetaRow}>
+                         <Text style={styles.courseGroupMetaText}>Fondamentale</Text>
+                         <Text style={styles.courseGroupMetaDot}>•</Text>
+                         <Text style={styles.courseGroupMetaText}>Coef: {subject.coefficient || 1}</Text>
+                       </View>
+                    </View>
+                    
+                    <View style={styles.courseGroupContent}>
+                       <Text style={styles.courseDocumentsTitle}>SUPPORTS & DOCUMENTS</Text>
+                       {(!subject.ressources || subject.ressources.length === 0) ? (
+                          <Text style={styles.emptyDetailText}>Aucun document pour cette matière</Text>
+                       ) : (
+                          subject.ressources.map((res, ridx) => (
+                             <View key={ridx} style={styles.courseDocumentRow}>
+                                <View style={styles.courseDocumentLeft}>
+                                   <View style={styles.documentIconBox}>
+                                      <Ionicons name="document-text" size={16} color="#dc2626" />
+                                   </View>
+                                   <View>
+                                     <Text style={styles.documentTitle}>{res.titre}</Text>
+                                     <Text style={styles.documentType}>{res.type_ressource || 'PDF'} • {res.fichier_url ? '1.2 MB' : 'Lien'}</Text>
+                                   </View>
+                                </View>
+                                <TouchableOpacity style={styles.downloadBtn} onPress={() => Alert.alert('Téléchargement', 'Téléchargement de ' + res.titre)}>
+                                   <Ionicons name="download-outline" size={18} color="#64748b" />
+                                </TouchableOpacity>
+                             </View>
+                          ))
+                       )}
+                    </View>
+                  </View>
+                ))
+              )}
+            </>
+          )}
+        </>
+      )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#f8fafc' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  scrollContent: { padding: 16, paddingBottom: 40 },
+  
+  // Header Styles
+  headerContainer: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 20,
+    backgroundColor: '#f8fafc',
+  },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748b',
+    letterSpacing: 1,
+  },
+  headerBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#e0e7ff',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginBottom: 8,
+  },
+  headerBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#4f46e5',
+    letterSpacing: 0.5,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#0f172a',
+    letterSpacing: -0.5,
+  },
+
+  // Tabs
+  tabRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    backgroundColor: '#f8fafc',
+  },
+  tabPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  tabPillActive: {
+    backgroundColor: '#dc2626',
+    borderColor: '#dc2626',
+    shadowColor: '#dc2626',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  tabLabel: { fontSize: 13, fontWeight: '700', color: '#64748b' },
+  tabLabelActive: { color: '#fff' },
+  
+  emptyState: { alignItems: 'center', paddingVertical: 60, gap: 12 },
+  emptyText: { fontSize: 14, color: '#94a3b8', fontWeight: '600' },
+  
+  // Schedule
+  daySection: { marginBottom: 24 },
+  dayTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#64748b',
+    letterSpacing: 1.5,
+    marginBottom: 12,
+    paddingLeft: 4,
+  },
+  scheduleCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  scheduleTimeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  clockIconContainer: {
+    backgroundColor: '#f1f5f9',
+    padding: 4,
+    borderRadius: 6,
+  },
+  timeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  scheduleBody: {},
+  scheduleBodyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  typeBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  typeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  subjectName: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginBottom: 12 },
+  scheduleDetailsRow: { flexDirection: 'row', gap: 16 },
+  scheduleDetail: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  detailText: { fontSize: 12, color: '#64748b', fontWeight: '500' },
+
+  // Absences
+  absencesHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  sectionHeader: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#94a3b8',
+    letterSpacing: 1,
+  },
+  justifierGlobalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#dc2626',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 6,
+  },
+  justifierGlobalBtnText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  absenceSummaryCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  absenceSummaryLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  absenceIconContainer: {
+    backgroundColor: '#fee2e2',
+    padding: 8,
+    borderRadius: 8,
+  },
+  absenceSubjectText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  absenceCountBadge: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 16,
+  },
+  absenceCountText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  emptyStateBox: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+    gap: 8,
+  },
+  emptyStateBoxText: {
+    fontSize: 13,
+    color: '#94a3b8',
+    fontWeight: '500',
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  statusBadgeApproved: { backgroundColor: '#dcfce7' },
+  statusBadgePending: { backgroundColor: '#fef3c7' },
+  statusBadgeText: { fontSize: 10, fontWeight: '700' },
+  statusBadgeTextApproved: { color: '#166534' },
+  statusBadgeTextPending: { color: '#b45309' },
+
+  // Courses
+  courseGroupCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    overflow: 'hidden',
+  },
+  courseGroupHeader: {
+    padding: 16,
+    backgroundColor: '#f8fafc',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  courseGroupTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  courseGroupMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  courseGroupMetaText: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  courseGroupMetaDot: {
+    color: '#cbd5e1',
+    fontSize: 12,
+  },
+  courseGroupContent: {
+    padding: 16,
+  },
+  courseDocumentsTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#94a3b8',
+    letterSpacing: 0.5,
+    marginBottom: 12,
+  },
+  emptyDetailText: {
+    fontSize: 13,
+    color: '#94a3b8',
+    fontStyle: 'italic',
+  },
+  courseDocumentRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  courseDocumentLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  documentIconBox: {
+    backgroundColor: '#fee2e2',
+    padding: 8,
+    borderRadius: 8,
+  },
+  documentTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1e293b',
+    marginBottom: 2,
+  },
+  documentType: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  downloadBtn: {
+    padding: 8,
+  },
+});
