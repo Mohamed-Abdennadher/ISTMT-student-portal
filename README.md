@@ -34,12 +34,13 @@ A full-stack student management platform with a mobile app, admin panel, and RES
 
 The ISTMT Student Portal is a comprehensive university management system composed of three modules:
 
-| Module | Description | Technology |
-|--------|------------|------------|
-| **📱 Mobile App** | Student-facing app for registration, grades, absences, schedules, reclamations | React Native + Expo |
-| **🖥️ Admin Panel** | Back office web dashboard for administrators | React + Vite + Tailwind |
-| **⚙️ Backend API** | RESTful API powering both frontends | Express.js + MySQL |
+| Module　　　　　　 | Description                                                                    | Technology              |
+| --------------------| --------------------------------------------------------------------------------| -------------------------|
+| **📱 Mobile App**　| Student-facing app for registration, grades, absences, schedules, reclamations | React Native + Expo     |
+| **🖥️ Admin Panel** | Back office web dashboard for administrators                                   | React + Vite + Tailwind |
+| **⚙️ Backend API**　| RESTful API powering both frontends                                            | Express.js + MySQL      |
 
+**Default admin :** admin0001 **pass :** admin
 ### Key Features
 
 - 📝 **Online Registration** — students submit documents, admins review & approve

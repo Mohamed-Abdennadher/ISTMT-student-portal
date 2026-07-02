@@ -30,7 +30,7 @@ const upload = multer({ storage });
 const generateReference = async () => {
   const year = new Date().getFullYear();
   const [rows] = await pool.query(
-    `SELECT COUNT(*) as count FROM RECLAMATIONS WHERE YEAR(submitted_at) = ?`,
+    `SELECT COUNT(*) as count FROM reclamations WHERE YEAR(submitted_at) = ?`,
     [year]
   );
   const num = (rows[0].count || 0) + 1;
@@ -50,7 +50,7 @@ router.get('/me', authenticateToken, async (req, res) => {
         titre,
         statut,
         submitted_at
-      FROM RECLAMATIONS
+      FROM reclamations
       WHERE student_id = ?
       ORDER BY submitted_at DESC
     `, [req.user.studentId]);
@@ -94,7 +94,7 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
       await connection.beginTransaction();
 
       await connection.query(
-        `INSERT INTO RECLAMATIONS (id, student_id, reference_code, type_reclamation, titre, description, statut, submitted_at) 
+        `INSERT INTO reclamations (id, student_id, reference_code, type_reclamation, titre, description, statut, submitted_at) 
          VALUES (?, ?, ?, ?, ?, ?, 'en_attente', NOW())`,
         [id, req.user.studentId, reference, category, subject, description]
       );
@@ -102,7 +102,7 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
       if (attachmentUrl) {
         const docId = uuidv4();
         await connection.query(
-          `INSERT INTO RECLAMATION_DOCUMENTS (id, reclamation_id, file_url, file_name, uploaded_at) 
+          `INSERT INTO reclamation_documents (id, reclamation_id, file_url, file_name, uploaded_at) 
            VALUES (?, ?, ?, ?, NOW())`,
           [docId, id, attachmentUrl, attachmentName]
         );
@@ -143,8 +143,8 @@ router.get('/', authenticateToken, async (req, res) => {
         r.submitted_at,
         s.nom,
         s.prenom
-      FROM RECLAMATIONS r
-      JOIN STUDENTS s ON r.student_id = s.id
+      FROM reclamations r
+      JOIN students s ON r.student_id = s.id
       ORDER BY r.submitted_at DESC
     `);
 
@@ -180,7 +180,7 @@ router.post('/:id/status', authenticateToken, async (req, res) => {
 
   try {
     const [result] = await pool.query(
-      'UPDATE RECLAMATIONS SET statut = ? WHERE id = ?',
+      'UPDATE reclamations SET statut = ? WHERE id = ?',
       [statut, id]
     );
 

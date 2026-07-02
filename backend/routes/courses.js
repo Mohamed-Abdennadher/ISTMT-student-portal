@@ -6,7 +6,7 @@ const router = express.Router();
 
 const getStudentGroupId = async (studentId) => {
   const [rows] = await pool.query(
-    'SELECT groupe_id FROM STUDENT_GROUPE WHERE student_id = ? ORDER BY assigned_at DESC LIMIT 1',
+    'SELECT groupe_id FROM student_groupe WHERE student_id = ? ORDER BY assigned_at DESC LIMIT 1',
     [studentId]
   );
   return rows.length > 0 ? rows[0].groupe_id : null;
@@ -20,7 +20,7 @@ router.get('/me', authenticateToken, async (req, res) => {
     const groupeId = await getStudentGroupId(req.user.studentId);
     if (!groupeId) return res.json([]);
     
-    const [groups] = await pool.query('SELECT specialite_id FROM GROUPES WHERE id = ?', [groupeId]);
+    const [groups] = await pool.query('SELECT specialite_id FROM groupes WHERE id = ?', [groupeId]);
     if (groups.length === 0) return res.json([]);
     const specialiteId = groups[0].specialite_id;
 
@@ -31,7 +31,7 @@ router.get('/me', authenticateToken, async (req, res) => {
         m.nom,
         m.type,
         m.coefficient
-      FROM MATIERES m
+      FROM matieres m
       WHERE m.specialite_id = ?
     `, [specialiteId]);
 
@@ -44,8 +44,8 @@ router.get('/me', authenticateToken, async (req, res) => {
         c.type_ressource, 
         c.file_url, 
         c.taille_mo
-      FROM COURS_RESSOURCES c
-      JOIN MATIERES m ON c.matiere_id = m.id
+      FROM cours_ressources c
+      JOIN matieres m ON c.matiere_id = m.id
       WHERE m.specialite_id = ?
     `, [specialiteId]);
 

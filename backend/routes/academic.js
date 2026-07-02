@@ -31,7 +31,7 @@ const upload = multer({ storage });
 // Helper to get student's active group
 const getStudentGroupId = async (studentId) => {
   const [rows] = await pool.query(
-    'SELECT groupe_id FROM STUDENT_GROUPE WHERE student_id = ? ORDER BY assigned_at DESC LIMIT 1',
+    'SELECT groupe_id FROM student_groupe WHERE student_id = ? ORDER BY assigned_at DESC LIMIT 1',
     [studentId]
   );
   return rows.length > 0 ? rows[0].groupe_id : null;
@@ -55,8 +55,8 @@ router.get('/schedule', authenticateToken, async (req, res) => {
         e.salle as room, 
         e.type_seance as type,
         m.nom as subjectName
-      FROM EMPLOI_DU_TEMPS e
-      JOIN MATIERES m ON e.matiere_id = m.id
+      FROM emploi_du_temps e
+      JOIN matieres m ON e.matiere_id = m.id
       WHERE e.groupe_id = ?
     `, [groupeId]);
 
@@ -88,9 +88,9 @@ router.get('/absences', authenticateToken, async (req, res) => {
         e.type_seance as type,
         m.nom as subjectName,
         m.code as subjectCode
-      FROM ABSENCES a
-      JOIN EMPLOI_DU_TEMPS e ON a.emploi_id = e.id
-      JOIN MATIERES m ON e.matiere_id = m.id
+      FROM absences a
+      JOIN emploi_du_temps e ON a.emploi_id = e.id
+      JOIN matieres m ON e.matiere_id = m.id
       WHERE a.student_id = ?
       ORDER BY a.date_absence DESC
     `, [req.user.studentId]);
@@ -115,19 +115,19 @@ router.post('/absences/justify', authenticateToken, upload.single('certificate')
 
   try {
     // Check if absence belongs to student
-    const [abs] = await pool.query('SELECT id FROM ABSENCES WHERE id = ? AND student_id = ?', [absenceId, req.user.studentId]);
+    const [abs] = await pool.query('SELECT id FROM absences WHERE id = ? AND student_id = ?', [absenceId, req.user.studentId]);
     if (abs.length === 0) return res.status(404).json({ error: 'Absence not found' });
 
     // Insert Justificatif
     const justifId = uuidv4();
     await pool.query(
-      'INSERT INTO JUSTIFICATIFS (id, absence_id, motif, file_url, statut, submitted_at) VALUES (?, ?, ?, ?, "pending", NOW())',
+      'INSERT INTO justificatifs (id, absence_id, motif, file_url, statut, submitted_at) VALUES (?, ?, ?, ?, "pending", NOW())',
       [justifId, absenceId, motif || 'Certificat médical', fileUrl]
     );
 
     // Update Absence
     await pool.query(
-      'UPDATE ABSENCES SET statut_justif = "en_cours", justifie = 0 WHERE id = ?',
+      'UPDATE absences SET statut_justif = "en_cours", justifie = 0 WHERE id = ?',
       [absenceId]
     );
 
@@ -148,7 +148,7 @@ router.get('/courses', authenticateToken, async (req, res) => {
     const groupeId = await getStudentGroupId(req.user.studentId);
     if (!groupeId) return res.json([]);
     
-    const [groups] = await pool.query('SELECT specialite_id FROM GROUPES WHERE id = ?', [groupeId]);
+    const [groups] = await pool.query('SELECT specialite_id FROM groupes WHERE id = ?', [groupeId]);
     if (groups.length === 0) return res.json([]);
     const specialiteId = groups[0].specialite_id;
 
@@ -162,15 +162,15 @@ router.get('/courses', authenticateToken, async (req, res) => {
         c.taille_mo as size,
         m.nom as subjectName,
         m.code as subjectCode
-      FROM COURS_RESSOURCES c
-      JOIN MATIERES m ON c.matiere_id = m.id
+      FROM cours_ressources c
+      JOIN matieres m ON c.matiere_id = m.id
       WHERE m.specialite_id = ?
       ORDER BY c.uploaded_at DESC
     `, [specialiteId]);
 
     // Fetch library references
     const [library] = await pool.query(`
-      SELECT * FROM BIBLIOTHEQUE WHERE specialite_id = ?
+      SELECT * FROM bibliotheque WHERE specialite_id = ?
     `, [specialiteId]);
 
     res.json({ courses, library });
@@ -199,8 +199,8 @@ router.get('/results', authenticateToken, async (req, res) => {
         m.code as subjectCode,
         m.coefficient as coef,
         m.credits_ects as credits
-      FROM RESULTATS r
-      JOIN MATIERES m ON r.matiere_id = m.id
+      FROM resultats r
+      JOIN matieres m ON r.matiere_id = m.id
       WHERE r.student_id = ?
       ORDER BY r.semestre ASC, m.nom ASC
     `, [req.user.studentId]);

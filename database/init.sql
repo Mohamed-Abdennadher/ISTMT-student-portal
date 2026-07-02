@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
+-- Seed default admin account
+-- --------------------------------------------------------
+INSERT IGNORE INTO `users` (`id`, `matricule`, `password_hash`, `role`, `created_at`)
+VALUES (UUID(), 'admin0001', '$2a$10$543NxAOFPTB.ZYPDzfEAFeETH7RdBROEiMhZuyDBhlXhrStmmc4MW', 'admin', NOW());
+
+-- --------------------------------------------------------
 -- Table: specialites
 -- --------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `specialites` (

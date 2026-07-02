@@ -15,10 +15,10 @@ router.get('/me', authenticateToken, async (req, res) => {
       SELECT s.id, s.nom, s.prenom, s.cin, s.email, s.niveau_etudes,
              g.nom as groupe_nom, g.id as groupe_id,
              sp.nom as specialite_nom, sp.id as specialite_id
-      FROM STUDENTS s
-      LEFT JOIN STUDENT_GROUPE sg ON s.id = sg.student_id
-      LEFT JOIN GROUPES g ON sg.groupe_id = g.id
-      LEFT JOIN SPECIALITES sp ON g.specialite_id = sp.id
+      FROM students s
+      LEFT JOIN student_groupe sg ON s.id = sg.student_id
+      LEFT JOIN groupes g ON sg.groupe_id = g.id
+      LEFT JOIN specialites sp ON g.specialite_id = sp.id
       WHERE s.id = ?
       ORDER BY sg.assigned_at DESC LIMIT 1
     `, [req.user.studentId]);
@@ -31,7 +31,7 @@ router.get('/me', authenticateToken, async (req, res) => {
 
     let registrationStatus = 'not_started';
     const [inscriptions] = await pool.query(
-      'SELECT statut FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
+      'SELECT statut FROM inscriptions WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
       [req.user.studentId]
     );
     if (inscriptions.length > 0) {
@@ -78,7 +78,7 @@ router.get('/me/card', authenticateToken, async (req, res) => {
   try {
     const [cartes] = await pool.query(`
       SELECT id, qr_code_data, barcode, annee_universitaire, active, date_expiration
-      FROM CARTES_ETUDIANTES 
+      FROM cartes_etudiantes 
       WHERE student_id = ? AND active = 1
       ORDER BY date_emission DESC LIMIT 1
     `, [req.user.studentId]);
@@ -121,10 +121,10 @@ router.get('/', authenticateToken, async (req, res) => {
         s.niveau_etudes,
         sp.nom AS specialite_nom,
         g.nom AS groupe_nom
-      FROM STUDENTS s
-      LEFT JOIN STUDENT_GROUPE sg ON s.id = sg.student_id
-      LEFT JOIN GROUPES g ON sg.groupe_id = g.id
-      LEFT JOIN SPECIALITES sp ON g.specialite_id = sp.id
+      FROM students s
+      LEFT JOIN student_groupe sg ON s.id = sg.student_id
+      LEFT JOIN groupes g ON sg.groupe_id = g.id
+      LEFT JOIN specialites sp ON g.specialite_id = sp.id
       ORDER BY s.nom, s.prenom
     `);
 

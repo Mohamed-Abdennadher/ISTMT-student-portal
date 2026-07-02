@@ -38,20 +38,20 @@ router.post('/submit', authenticateToken, async (req, res) => {
   try {
     if (studentInfo) {
       await pool.query(
-        'UPDATE STUDENTS SET nom = ?, prenom = ? WHERE id = ?',
+        'UPDATE students SET nom = ?, prenom = ? WHERE id = ?',
         [studentInfo.lastName || '', studentInfo.firstName || '', req.user.studentId]
       );
     }
 
-    const [inscriptions] = await pool.query('SELECT id FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', [req.user.studentId]);
+    const [inscriptions] = await pool.query('SELECT id FROM inscriptions WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', [req.user.studentId]);
     
     if (inscriptions.length > 0) {
-      await pool.query('UPDATE INSCRIPTIONS SET statut = "en_attente", submitted_at = NOW() WHERE id = ?', [inscriptions[0].id]);
+      await pool.query('UPDATE inscriptions SET statut = "en_attente", submitted_at = NOW() WHERE id = ?', [inscriptions[0].id]);
     } else {
       // Create new inscription
       const newId = uuidv4();
       await pool.query(
-        'INSERT INTO INSCRIPTIONS (id, student_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, "en_attente", ?, NOW())', 
+        'INSERT INTO inscriptions (id, student_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, "en_attente", ?, NOW())', 
         [newId, req.user.studentId, '2025/2026']
       );
     }
@@ -78,27 +78,27 @@ router.post('/upload-document', authenticateToken, upload.single('file'), async 
   const fileUrl = `/uploads/documents/${req.file.filename}`;
 
   try {
-    let [inscriptions] = await pool.query('SELECT id FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', [req.user.studentId]);
+    let [inscriptions] = await pool.query('SELECT id FROM inscriptions WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', [req.user.studentId]);
     let inscriptionId;
     
     if (inscriptions.length === 0) {
       inscriptionId = uuidv4();
       await pool.query(
-        'INSERT INTO INSCRIPTIONS (id, student_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, "en_attente", ?, NOW())', 
+        'INSERT INTO inscriptions (id, student_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, "en_attente", ?, NOW())', 
         [inscriptionId, req.user.studentId, '2025/2026']
       );
     } else {
       inscriptionId = inscriptions[0].id;
     }
 
-    const [docs] = await pool.query('SELECT id FROM DOCUMENTS_INSCRIPTION WHERE inscription_id = ? AND document_type = ?', [inscriptionId, documentId]);
+    const [docs] = await pool.query('SELECT id FROM documents_inscription WHERE inscription_id = ? AND document_type = ?', [inscriptionId, documentId]);
     
     if (docs.length > 0) {
-      await pool.query('UPDATE DOCUMENTS_INSCRIPTION SET file_url = ?, uploaded_at = NOW() WHERE id = ?', [fileUrl, docs[0].id]);
+      await pool.query('UPDATE documents_inscription SET file_url = ?, uploaded_at = NOW() WHERE id = ?', [fileUrl, docs[0].id]);
     } else {
       const docId = uuidv4();
       await pool.query(
-        'INSERT INTO DOCUMENTS_INSCRIPTION (id, inscription_id, document_type, file_url, statut, uploaded_at) VALUES (?, ?, ?, ?, "en_attente", NOW())', 
+        'INSERT INTO documents_inscription (id, inscription_id, document_type, file_url, statut, uploaded_at) VALUES (?, ?, ?, ?, "en_attente", NOW())', 
         [docId, inscriptionId, documentId, fileUrl]
       );
     }
@@ -118,7 +118,7 @@ router.get('/status', authenticateToken, async (req, res) => {
 
   try {
     const [inscriptions] = await pool.query(
-      'SELECT id, statut, admin_feedback FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
+      'SELECT id, statut, admin_feedback FROM inscriptions WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
       [req.user.studentId]
     );
     
@@ -128,7 +128,7 @@ router.get('/status', authenticateToken, async (req, res) => {
 
     const inscription = inscriptions[0];
     const [documents] = await pool.query(
-      'SELECT document_type as type, file_url as url, statut FROM DOCUMENTS_INSCRIPTION WHERE inscription_id = ?', 
+      'SELECT document_type as type, file_url as url, statut FROM documents_inscription WHERE inscription_id = ?', 
       [inscription.id]
     );
 

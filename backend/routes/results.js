@@ -24,8 +24,8 @@ router.get('/me', authenticateToken, async (req, res) => {
         m.nom as matiere_nom,
         m.coefficient,
         m.credits_ects
-      FROM RESULTATS r
-      JOIN MATIERES m ON r.matiere_id = m.id
+      FROM resultats r
+      JOIN matieres m ON r.matiere_id = m.id
       WHERE r.student_id = ?
     `;
     const queryParams = [req.user.studentId];

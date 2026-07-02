@@ -41,10 +41,10 @@ router.get('/me', authenticateToken, async (req, res) => {
         e.type_seance,
         m.nom as matiere_nom,
         j.statut as justif_statut
-      FROM ABSENCES a
-      JOIN EMPLOI_DU_TEMPS e ON a.emploi_id = e.id
-      JOIN MATIERES m ON e.matiere_id = m.id
-      LEFT JOIN JUSTIFICATIFS j ON j.absence_id = a.id
+      FROM absences a
+      JOIN emploi_du_temps e ON a.emploi_id = e.id
+      JOIN matieres m ON e.matiere_id = m.id
+      LEFT JOIN justificatifs j ON j.absence_id = a.id
       WHERE a.student_id = ?
       ORDER BY a.date_absence DESC
     `, [req.user.studentId]);
@@ -82,17 +82,17 @@ router.post('/:id/justificatifs', authenticateToken, upload.single('certificate'
   const fileUrl = `/uploads/certificates/${req.file.filename}`;
 
   try {
-    const [abs] = await pool.query('SELECT id FROM ABSENCES WHERE id = ? AND student_id = ?', [absenceId, req.user.studentId]);
+    const [abs] = await pool.query('SELECT id FROM absences WHERE id = ? AND student_id = ?', [absenceId, req.user.studentId]);
     if (abs.length === 0) return res.status(404).json({ error: 'Absence not found' });
 
     const justifId = uuidv4();
     await pool.query(
-      'INSERT INTO JUSTIFICATIFS (id, absence_id, motif, file_url, statut, submitted_at) VALUES (?, ?, ?, ?, "En attente de validation", NOW())',
+      'INSERT INTO justificatifs (id, absence_id, motif, file_url, statut, submitted_at) VALUES (?, ?, ?, ?, "En attente de validation", NOW())',
       [justifId, absenceId, motif || 'Maladie', fileUrl]
     );
 
     await pool.query(
-      'UPDATE ABSENCES SET statut_justif = "en_cours", justifie = 0 WHERE id = ?',
+      'UPDATE absences SET statut_justif = "en_cours", justifie = 0 WHERE id = ?',
       [absenceId]
     );
 
@@ -125,10 +125,10 @@ router.get('/', authenticateToken, async (req, res) => {
         j.id AS justif_id,
         j.motif AS justif_motif,
         j.file_url AS justif_file_url
-      FROM ABSENCES a
-      JOIN STUDENTS s ON a.student_id = s.id
-      JOIN EMPLOI_DU_TEMPS e ON a.emploi_id = e.id
-      LEFT JOIN JUSTIFICATIFS j ON j.absence_id = a.id
+      FROM absences a
+      JOIN students s ON a.student_id = s.id
+      JOIN emploi_du_temps e ON a.emploi_id = e.id
+      LEFT JOIN justificatifs j ON j.absence_id = a.id
       ORDER BY a.date_absence DESC
     `);
 
@@ -174,13 +174,13 @@ router.post('/:id/justificatif/:jId/status', authenticateToken, async (req, res)
     await connection.beginTransaction();
 
     await connection.query(
-      'UPDATE JUSTIFICATIFS SET statut = ?, updated_at = NOW() WHERE id = ? AND absence_id = ?',
+      'UPDATE justificatifs SET statut = ?, updated_at = NOW() WHERE id = ? AND absence_id = ?',
       [statutJustif, jId, id]
     );
 
     const isJustified = statutAbsence === 'justifiée' ? 1 : 0;
     await connection.query(
-      'UPDATE ABSENCES SET statut_justif = ?, justifie = ? WHERE id = ?',
+      'UPDATE absences SET statut_justif = ?, justifie = ? WHERE id = ?',
       [statutAbsence, isJustified, id]
     );
 

@@ -7,7 +7,7 @@ const router = express.Router();
 // Helper to get student's active group
 const getStudentGroupId = async (studentId) => {
   const [rows] = await pool.query(
-    'SELECT groupe_id FROM STUDENT_GROUPE WHERE student_id = ? ORDER BY assigned_at DESC LIMIT 1',
+    'SELECT groupe_id FROM student_groupe WHERE student_id = ? ORDER BY assigned_at DESC LIMIT 1',
     [studentId]
   );
   return rows.length > 0 ? rows[0].groupe_id : null;
@@ -32,8 +32,8 @@ router.get('/me', authenticateToken, async (req, res) => {
         e.type_seance,
         m.nom as matiere_nom,
         m.code as matiere_code
-      FROM EMPLOI_DU_TEMPS e
-      JOIN MATIERES m ON e.matiere_id = m.id
+      FROM emploi_du_temps e
+      JOIN matieres m ON e.matiere_id = m.id
       WHERE e.groupe_id = ?
     `, [groupeId]);
 

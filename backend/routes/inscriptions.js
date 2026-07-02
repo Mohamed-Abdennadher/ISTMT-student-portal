@@ -38,12 +38,12 @@ router.post('/', authenticateToken, async (req, res) => {
   try {
     if (studentInfo) {
       await pool.query(
-        'UPDATE STUDENTS SET nom = ?, prenom = ? WHERE id = ?',
+        'UPDATE students SET nom = ?, prenom = ? WHERE id = ?',
         [studentInfo.lastName || '', studentInfo.firstName || '', req.user.studentId]
       );
     }
 
-    const [inscriptions] = await pool.query('SELECT id, submitted_at FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', [req.user.studentId]);
+    const [inscriptions] = await pool.query('SELECT id, submitted_at FROM inscriptions WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', [req.user.studentId]);
     
     let inscriptionId;
     let submittedAt;
@@ -51,8 +51,8 @@ router.post('/', authenticateToken, async (req, res) => {
     // Fetch specialite_id from student's group
     const [specialiteRows] = await pool.query(`
       SELECT g.specialite_id 
-      FROM STUDENT_GROUPE sg 
-      JOIN GROUPES g ON sg.groupe_id = g.id 
+      FROM student_groupe sg 
+      JOIN groupes g ON sg.groupe_id = g.id 
       WHERE sg.student_id = ? 
       ORDER BY sg.assigned_at DESC LIMIT 1
     `, [req.user.studentId]);
@@ -61,14 +61,14 @@ router.post('/', authenticateToken, async (req, res) => {
 
     if (inscriptions.length > 0) {
       inscriptionId = inscriptions[0].id;
-      await pool.query('UPDATE INSCRIPTIONS SET statut = "en_attente", submitted_at = NOW(), specialite_id = ? WHERE id = ?', [specialiteId, inscriptionId]);
+      await pool.query('UPDATE inscriptions SET statut = "en_attente", submitted_at = NOW(), specialite_id = ? WHERE id = ?', [specialiteId, inscriptionId]);
       submittedAt = new Date(); // roughly NOW
     } else {
       // Create new inscription
       inscriptionId = uuidv4();
       submittedAt = new Date();
       await pool.query(
-        'INSERT INTO INSCRIPTIONS (id, student_id, specialite_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, ?, "en_attente", ?, NOW())', 
+        'INSERT INTO inscriptions (id, student_id, specialite_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, ?, "en_attente", ?, NOW())', 
         [inscriptionId, req.user.studentId, specialiteId, '2023-2024']
       ); 
     }
@@ -103,15 +103,15 @@ router.post('/documents', authenticateToken, upload.single('file'), async (req, 
   const fileUrl = `/uploads/documents/${req.file.filename}`;
 
   try {
-    let [inscriptions] = await pool.query('SELECT id FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', [req.user.studentId]);
+    let [inscriptions] = await pool.query('SELECT id FROM inscriptions WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', [req.user.studentId]);
     let inscriptionId;
     
     if (inscriptions.length === 0) {
       // Fetch specialite_id from student's group
       const [specialiteRows] = await pool.query(`
         SELECT g.specialite_id 
-        FROM STUDENT_GROUPE sg 
-        JOIN GROUPES g ON sg.groupe_id = g.id 
+        FROM student_groupe sg 
+        JOIN groupes g ON sg.groupe_id = g.id 
         WHERE sg.student_id = ? 
         ORDER BY sg.assigned_at DESC LIMIT 1
       `, [req.user.studentId]);
@@ -119,21 +119,21 @@ router.post('/documents', authenticateToken, upload.single('file'), async (req, 
 
       inscriptionId = uuidv4();
       await pool.query(
-        'INSERT INTO INSCRIPTIONS (id, student_id, specialite_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, ?, "en_attente", ?, NOW())', 
+        'INSERT INTO inscriptions (id, student_id, specialite_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, ?, "en_attente", ?, NOW())', 
         [inscriptionId, req.user.studentId, specialiteId, '2023-2024']
       );
     } else {
       inscriptionId = inscriptions[0].id;
     }
 
-    const [docs] = await pool.query('SELECT id FROM DOCUMENTS_INSCRIPTION WHERE inscription_id = ? AND document_type = ?', [inscriptionId, documentId]);
+    const [docs] = await pool.query('SELECT id FROM documents_inscription WHERE inscription_id = ? AND document_type = ?', [inscriptionId, documentId]);
     
     if (docs.length > 0) {
-      await pool.query('UPDATE DOCUMENTS_INSCRIPTION SET file_url = ?, uploaded_at = NOW() WHERE id = ?', [fileUrl, docs[0].id]);
+      await pool.query('UPDATE documents_inscription SET file_url = ?, uploaded_at = NOW() WHERE id = ?', [fileUrl, docs[0].id]);
     } else {
       const docId = uuidv4();
       await pool.query(
-        'INSERT INTO DOCUMENTS_INSCRIPTION (id, inscription_id, document_type, file_url, statut, uploaded_at) VALUES (?, ?, ?, ?, "soumis", NOW())', 
+        'INSERT INTO documents_inscription (id, inscription_id, document_type, file_url, statut, uploaded_at) VALUES (?, ?, ?, ?, "soumis", NOW())', 
         [docId, inscriptionId, documentId, fileUrl]
       );
     }
@@ -153,7 +153,7 @@ router.get('/me', authenticateToken, async (req, res) => {
 
   try {
     const [inscriptions] = await pool.query(
-      'SELECT id, statut, admin_feedback, annee_universitaire, reviewed_at FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
+      'SELECT id, statut, admin_feedback, annee_universitaire, reviewed_at FROM inscriptions WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
       [req.user.studentId]
     );
     
@@ -163,7 +163,7 @@ router.get('/me', authenticateToken, async (req, res) => {
 
     const inscription = inscriptions[0];
     const [documents] = await pool.query(
-      'SELECT id, document_type, file_url, statut FROM DOCUMENTS_INSCRIPTION WHERE inscription_id = ?', 
+      'SELECT id, document_type, file_url, statut FROM documents_inscription WHERE inscription_id = ?', 
       [inscription.id]
     );
 
@@ -201,8 +201,8 @@ router.get('/pending', authenticateToken, async (req, res) => {
         s.cin,
         s.email,
         s.date_naissance
-      FROM INSCRIPTIONS i
-      JOIN STUDENTS s ON i.student_id = s.id
+      FROM inscriptions i
+      JOIN students s ON i.student_id = s.id
       WHERE i.statut = 'en_attente'
       ORDER BY i.submitted_at DESC
     `);
@@ -238,7 +238,7 @@ router.post('/:id/status', authenticateToken, async (req, res) => {
 
   try {
     const [result] = await pool.query(
-      'UPDATE INSCRIPTIONS SET statut = ?, updated_at = NOW() WHERE id = ?',
+      'UPDATE inscriptions SET statut = ?, updated_at = NOW() WHERE id = ?',
       [statut, id]
     );
 

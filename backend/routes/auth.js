@@ -12,7 +12,7 @@ router.post('/login', async (req, res) => {
 
   try {
     // 1. Check if it's an admin logging in
-    const [admins] = await pool.query('SELECT * FROM USERS WHERE matricule = ? AND role = "admin"', [email]);
+    const [admins] = await pool.query('SELECT * FROM users WHERE matricule = ? AND role = "admin"', [email]);
     
     if (admins.length > 0) {
       const admin = admins[0];
@@ -34,11 +34,11 @@ router.post('/login', async (req, res) => {
              s.id as student_id, s.nom, s.prenom, s.email, s.cin, s.niveau_etudes,
              g.nom as groupe_nom, g.id as groupe_id,
              sp.nom as specialite_nom, sp.id as specialite_id
-      FROM USERS u
-      JOIN STUDENTS s ON u.id = s.user_id
-      LEFT JOIN STUDENT_GROUPE sg ON s.id = sg.student_id
-      LEFT JOIN GROUPES g ON sg.groupe_id = g.id
-      LEFT JOIN SPECIALITES sp ON g.specialite_id = sp.id
+      FROM users u
+      JOIN students s ON u.id = s.user_id
+      LEFT JOIN student_groupe sg ON s.id = sg.student_id
+      LEFT JOIN groupes g ON sg.groupe_id = g.id
+      LEFT JOIN specialites sp ON g.specialite_id = sp.id
       WHERE s.email = ?
       ORDER BY sg.assigned_at DESC LIMIT 1
     `, [email]);
@@ -58,7 +58,7 @@ router.post('/login', async (req, res) => {
 
     // Fetch inscriptions status
     const [inscriptions] = await pool.query(
-      'SELECT statut FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
+      'SELECT statut FROM inscriptions WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
       [user.student_id]
     );
     

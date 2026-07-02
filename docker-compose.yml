@@ -16,12 +16,13 @@ services:
   istmt-db:
     image: mysql:8.0
     container_name: istmt-db
+    command: --lower_case_table_names=1
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
     ports:
-      - "3309:3309"
+      - "3309:3306"
     volumes:
       - istmt-db-data:/var/lib/mysql
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro

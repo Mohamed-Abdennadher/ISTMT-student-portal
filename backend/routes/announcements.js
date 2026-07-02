@@ -15,7 +15,7 @@ router.get('/', authenticateToken, async (req, res) => {
         contenu, 
         urgent, 
         published_at
-      FROM ANNONCES
+      FROM annonces
       WHERE expires_at IS NULL OR expires_at > NOW()
       ORDER BY urgent DESC, published_at DESC
     `);

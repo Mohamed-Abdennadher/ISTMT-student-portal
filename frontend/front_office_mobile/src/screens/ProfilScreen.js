@@ -105,14 +105,14 @@ export default function ProfilScreen() {
               <Text style={styles.detailLabel}>Statut</Text>
               <View style={[
                 styles.statusPill,
-                registrationStatus === 'approved' && styles.statusApproved,
-                registrationStatus === 'pending' && styles.statusPending,
-                registrationStatus === 'rejected' && styles.statusRejected,
+                registrationStatus === 'approve' && styles.statusApproved,
+                registrationStatus === 'en_attente' && styles.statusPending,
+                registrationStatus === 'rejete' && styles.statusRejected,
               ]}>
                 <Text style={styles.statusText}>
-                  {registrationStatus === 'approved' ? 'Validé' :
-                   registrationStatus === 'pending' ? 'En attente' :
-                   registrationStatus === 'rejected' ? 'Refusé' : 'Non inscrit'}
+                  {registrationStatus === 'approve' ? 'Validé' :
+                   registrationStatus === 'en_attente' ? 'En attente' :
+                   registrationStatus === 'rejete' ? 'Refusé' : 'Non inscrit'}
                 </Text>
               </View>
             </View>

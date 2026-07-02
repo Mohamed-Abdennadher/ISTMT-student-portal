@@ -9,7 +9,7 @@ router.get('/', authenticateToken, async (req, res) => {
   const { search, type } = req.query;
 
   try {
-    let query = 'SELECT id, reference_code, titre, auteur, type, annee, disponibilite FROM BIBLIOTHEQUE WHERE 1=1';
+    let query = 'SELECT id, reference_code, titre, auteur, type, annee, disponibilite FROM bibliotheque WHERE 1=1';
     const queryParams = [];
 
     if (search) {
@@ -47,7 +47,7 @@ router.post('/', authenticateToken, async (req, res) => {
     const reference = `LIB-${new Date().getFullYear()}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
 
     await pool.query(
-      `INSERT INTO BIBLIOTHEQUE (id, reference_code, titre, auteur, type, annee, disponibilite, specialite_id)
+      `INSERT INTO bibliotheque (id, reference_code, titre, auteur, type, annee, disponibilite, specialite_id)
        VALUES (?, ?, ?, ?, ?, ?, 'disponible', ?)`,
       [id, reference, titre, auteur, type, annee, specialiteId || null]
     );

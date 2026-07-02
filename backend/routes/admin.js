@@ -10,16 +10,16 @@ const router = express.Router();
 router.get('/dashboard/metrics', authenticateToken, async (req, res) => {
   try {
     const [[{ pendingInscriptions }]] = await pool.query(
-      `SELECT COUNT(*) AS pendingInscriptions FROM INSCRIPTIONS WHERE statut = 'en_attente'`
+      `SELECT COUNT(*) AS pendingInscriptions FROM inscriptions WHERE statut = 'en_attente'`
     );
     const [[{ pendingAbsences }]] = await pool.query(
-      `SELECT COUNT(*) AS pendingAbsences FROM JUSTIFICATIFS WHERE statut = 'en_attente'`
+      `SELECT COUNT(*) AS pendingAbsences FROM justificatifs WHERE statut = 'en_attente'`
     );
     const [[{ pendingReclamations }]] = await pool.query(
-      `SELECT COUNT(*) AS pendingReclamations FROM RECLAMATIONS WHERE statut = 'en_attente'`
+      `SELECT COUNT(*) AS pendingReclamations FROM reclamations WHERE statut = 'en_attente'`
     );
     const [[{ totalStudents }]] = await pool.query(
-      'SELECT COUNT(*) AS totalStudents FROM STUDENTS'
+      'SELECT COUNT(*) AS totalStudents FROM students'
     );
 
     res.json({
@@ -51,8 +51,8 @@ router.get('/inscriptions/pending', authenticateToken, async (req, res) => {
         s.telephone as tel,
         s.adresse,
         s.niveau_etudes as niveau
-      FROM INSCRIPTIONS i
-      JOIN STUDENTS s ON i.student_id = s.id
+      FROM inscriptions i
+      JOIN students s ON i.student_id = s.id
       WHERE i.statut = 'en_attente'
       ORDER BY i.submitted_at DESC
     `);
@@ -82,7 +82,7 @@ router.get('/inscriptions/pending', authenticateToken, async (req, res) => {
 router.get('/inscriptions/:id/documents', authenticateToken, async (req, res) => {
   try {
     const [docs] = await pool.query(
-      'SELECT id, document_type as type, file_url as fileUrl FROM DOCUMENTS_INSCRIPTION WHERE inscription_id = ?',
+      'SELECT id, document_type as type, file_url as fileUrl FROM documents_inscription WHERE inscription_id = ?',
       [req.params.id]
     );
     res.json(docs);
@@ -93,7 +93,7 @@ router.get('/inscriptions/:id/documents', authenticateToken, async (req, res) =>
 
 router.post('/inscriptions/:id/approve', authenticateToken, async (req, res) => {
   try {
-    await pool.query('UPDATE INSCRIPTIONS SET statut = "approuve", reviewed_at = NOW() WHERE id = ?', [req.params.id]);
+    await pool.query('UPDATE inscriptions SET statut = "approuve", reviewed_at = NOW() WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: "Inscription approuvé avec succès." });
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
@@ -102,7 +102,10 @@ router.post('/inscriptions/:id/approve', authenticateToken, async (req, res) => 
 
 router.post('/inscriptions/:id/reject', authenticateToken, async (req, res) => {
   try {
-    await pool.query(' INSERT INTO INSCRIPTIONS (id, statut, admin_feedback, updated_at) VALUES (?,"rejete", ?, NOW())', [req.body.reason || '', req.params.id]);
+    await pool.query(
+      'UPDATE inscriptions SET statut = "rejete", admin_feedback = ?, reviewed_at = NOW() WHERE id = ?',
+      [req.body.reason || '', req.params.id]
+    );
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
@@ -125,8 +128,8 @@ router.get('/reclamations', authenticateToken, async (req, res) => {
         s.prenom,
         s.cin,
         s.niveau_etudes as niveauEtudes
-      FROM RECLAMATIONS r
-      JOIN STUDENTS s ON r.student_id = s.id
+      FROM reclamations r
+      JOIN students s ON r.student_id = s.id
       ORDER BY r.submitted_at DESC
     `);
     
@@ -148,7 +151,7 @@ router.get('/reclamations', authenticateToken, async (req, res) => {
 
 router.post('/reclamations/:id/status', authenticateToken, async (req, res) => {
   try {
-    await pool.query('UPDATE RECLAMATIONS SET statut = ? WHERE id = ?', [req.body.statut, req.params.id]);
+    await pool.query('UPDATE reclamations SET statut = ? WHERE id = ?', [req.body.statut, req.params.id]);
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
@@ -175,13 +178,13 @@ router.get('/absences', authenticateToken, async (req, res) => {
         j.statut as justif_status,
         j.motif as justif_motif,
         j.submitted_at as submittedAt
-      FROM ABSENCES a
-      JOIN STUDENTS s ON a.student_id = s.id
-      JOIN EMPLOI_DU_TEMPS e ON a.emploi_id = e.id
-      JOIN MATIERES m ON e.matiere_id = m.id
-      LEFT JOIN STUDENT_GROUPE sg ON sg.student_id = s.id
-      LEFT JOIN GROUPES g ON sg.groupe_id = g.id
-      LEFT JOIN JUSTIFICATIFS j ON j.absence_id = a.id
+      FROM absences a
+      JOIN students s ON a.student_id = s.id
+      JOIN emploi_du_temps e ON a.emploi_id = e.id
+      JOIN matieres m ON e.matiere_id = m.id
+      LEFT JOIN student_groupe sg ON sg.student_id = s.id
+      LEFT JOIN groupes g ON sg.groupe_id = g.id
+      LEFT JOIN justificatifs j ON j.absence_id = a.id
       ORDER BY a.date_absence DESC
     `);
 
@@ -219,11 +222,11 @@ router.post('/absences/:id/justificatif/:justificatifId/status', authenticateTok
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    await connection.query('UPDATE JUSTIFICATIFS SET statut = ?, reviewed_at = NOW() WHERE id = ?', [statutJustif, justificatifId]);
+    await connection.query('UPDATE justificatifs SET statut = ?, reviewed_at = NOW() WHERE id = ?', [statutJustif, justificatifId]);
     
     const isJustified = (statutAbsence === 'Validé' || statutAbsence === 'accepte' || statutJustif === 'Approuvé') ? 1 : 0;
     
-    await connection.query('UPDATE ABSENCES SET justifie = ?, statut_justif = ? WHERE id = ?', [isJustified, statutAbsence, id]);
+    await connection.query('UPDATE absences SET justifie = ?, statut_justif = ? WHERE id = ?', [isJustified, statutAbsence, id]);
     
     await connection.commit();
     res.json({ success: true });
@@ -239,7 +242,7 @@ router.post('/absences/:id/justificatif/:justificatifId/status', authenticateTok
 // 5. Bibliothèque
 router.get('/bibliotheque', authenticateToken, async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT id, titre, auteur, type, reference_code as referenceCode, annee, disponibilite FROM BIBLIOTHEQUE');
+    const [rows] = await pool.query('SELECT id, titre, auteur, type, reference_code as referenceCode, annee, disponibilite FROM bibliotheque');
     res.json(rows);
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
@@ -247,22 +250,26 @@ router.get('/bibliotheque', authenticateToken, async (req, res) => {
 });
 
 router.post('/bibliotheque', authenticateToken, async (req, res) => {
-  const { titre, auteur, type, referenceCode, annee, disponibilite, description } = req.body;
+  const { titre, auteur, type, annee, specialiteId } = req.body;
   try {
     const id = uuidv4();
+    const referenceCode = req.body.referenceCode || `REF-${Math.floor(Math.random() * 1000000)}`;
+    const disponibilite = req.body.disponibilite || 'Disponible';
+
     await pool.query(
-      'INSERT INTO BIBLIOTHEQUE (id, titre, auteur, type, reference_code, annee, disponibilite) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [id, titre, auteur, type, referenceCode, annee, disponibilite]
+      'INSERT INTO bibliotheque (id, specialite_id, titre, auteur, type, reference_code, annee, disponibilite) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, specialiteId || null, titre, auteur, type, referenceCode, annee, disponibilite]
     );
-    res.json({ id, titre, auteur, type, referenceCode, annee, disponibilite });
+    res.json({ id, specialiteId, titre, auteur, type, referenceCode, annee, disponibilite });
   } catch (error) {
+    console.error('Bibliotheque POST Error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
 
 router.delete('/bibliotheque/:id', authenticateToken, async (req, res) => {
   try {
-    await pool.query('DELETE FROM BIBLIOTHEQUE WHERE id = ?', [req.params.id]);
+    await pool.query('DELETE FROM bibliotheque WHERE id = ?', [req.params.id]);
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
@@ -272,7 +279,7 @@ router.delete('/bibliotheque/:id', authenticateToken, async (req, res) => {
 // 6. Annonces
 router.get('/annonces', authenticateToken, async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT id, titre, contenu, categorie, urgent, published_at as publishedAt FROM ANNONCES ORDER BY published_at DESC');
+    const [rows] = await pool.query('SELECT id, titre, contenu, categorie, urgent, published_at as publishedAt FROM annonces ORDER BY published_at DESC');
     const formatted = rows.map(r => ({ ...r, urgent: r.urgent === 1 || r.urgent === true }));
     res.json(formatted);
   } catch (error) {
@@ -285,7 +292,7 @@ router.post('/annonces', authenticateToken, async (req, res) => {
   try {
     const id = uuidv4();
     await pool.query(
-      'INSERT INTO ANNONCES (id, titre, contenu, categorie, urgent, published_at) VALUES (?, ?, ?, ?, ?, NOW())',
+      'INSERT INTO annonces (id, titre, contenu, categorie, urgent, published_at) VALUES (?, ?, ?, ?, ?, NOW())',
       [id, titre, contenu, categorie, urgent ? 1 : 0]
     );
     res.json({ id, titre, contenu, categorie, urgent: !!urgent });
@@ -296,7 +303,7 @@ router.post('/annonces', authenticateToken, async (req, res) => {
 
 router.delete('/annonces/:id', authenticateToken, async (req, res) => {
   try {
-    await pool.query('DELETE FROM ANNONCES WHERE id = ?', [req.params.id]);
+    await pool.query('DELETE FROM annonces WHERE id = ?', [req.params.id]);
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
@@ -313,11 +320,11 @@ router.get('/students', authenticateToken, async (req, res) => {
              sp.nom as specialite,
              i.statut as inscription_status,
              i.annee_universitaire as annee
-      FROM STUDENTS st
-      LEFT JOIN STUDENT_GROUPE sg ON st.id = sg.student_id
-      LEFT JOIN GROUPES g ON sg.groupe_id = g.id
-      LEFT JOIN SPECIALITES sp ON g.specialite_id = sp.id
-      LEFT JOIN INSCRIPTIONS i ON st.id = i.student_id
+      FROM students st
+      LEFT JOIN student_groupe sg ON st.id = sg.student_id
+      LEFT JOIN groupes g ON sg.groupe_id = g.id
+      LEFT JOIN specialites sp ON g.specialite_id = sp.id
+      LEFT JOIN inscriptions i ON st.id = i.student_id
       ORDER BY st.nom ASC
     `);
     res.json(rows);
@@ -337,32 +344,21 @@ router.post('/students', authenticateToken, async (req, res) => {
     // Hash is now provided by the frontend
     const hashedPassword = password;
     
-    // Insert into USERS table
+    // Insert into users table
     await connection.query(
-      'INSERT INTO USERS (id, matricule, password_hash, role) VALUES (?, ?, ?, ?)',
+      'INSERT INTO users (id, matricule, password_hash, role) VALUES (?, ?, ?, ?)',
       [userId, cin, hashedPassword, 'student']
     );
 
-    // Insert into STUDENTS table
-    // Including specialite_id if it exists in the schema, otherwise we will add it to STUDENT_SPECIALITE table
+    // Insert into students table
     await connection.query(
-      'INSERT INTO STUDENTS (id, user_id, nom, prenom, cin, email, date_naissance, telephone, niveau_etudes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO students (id, user_id, nom, prenom, cin, email, date_naissance, telephone, niveau_etudes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [studentId, userId, nom, prenom, cin, email, dateNaissance, tel, niveau]
     );
 
-    // Add student to specialite
-    if (specialiteId) {
-      try {
-        await connection.query('INSERT INTO STUDENT_SPECIALITE (student_id, specialite_id, assigned_at) VALUES (?, ?, NOW())', [studentId, specialiteId]);
-      } catch (err) {
-        // If table doesn't exist, try updating the STUDENTS table directly
-        await connection.query('UPDATE STUDENTS SET specialite_id = ? WHERE id = ?', [specialiteId, studentId]).catch(() => {});
-      }
-    }
-
     // You would add them to a group if specialiteId and groupeId are provided
     if (groupeId) {
-      await connection.query('INSERT INTO STUDENT_GROUPE (student_id, groupe_id, assigned_at) VALUES (?, ?, NOW())', [studentId, groupeId]);
+      await connection.query('INSERT INTO student_groupe (student_id, groupe_id, assigned_at) VALUES (?, ?, NOW())', [studentId, groupeId]);
     }
     
     await connection.commit();
@@ -378,7 +374,7 @@ router.post('/students', authenticateToken, async (req, res) => {
 
 router.delete('/students/:id', authenticateToken, async (req, res) => {
   try {
-    await pool.query('DELETE FROM STUDENTS WHERE id = ?', [req.params.id]);
+    await pool.query('DELETE FROM students WHERE id = ?', [req.params.id]);
     res.json({ success: true });
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
 });
@@ -386,7 +382,7 @@ router.delete('/students/:id', authenticateToken, async (req, res) => {
 // 7.2 Spécialités
 router.get('/specialites', authenticateToken, async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT id, code, nom, description FROM SPECIALITES');
+    const [rows] = await pool.query('SELECT id, code, nom, description FROM specialites');
     res.json(rows);
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
 });
@@ -396,14 +392,14 @@ router.post('/specialites', authenticateToken, async (req, res) => {
   const { code, nom, description } = req.body;
   try {
     const id = uuidv4();
-    await pool.query('INSERT INTO SPECIALITES (id, code, nom, description) VALUES (?, ?, ?, ?)', [id, code, nom, description]);
+    await pool.query('INSERT INTO specialites (id, code, nom, description) VALUES (?, ?, ?, ?)', [id, code, nom, description]);
     res.json({ id, code, nom, description });
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
 });
 
 router.delete('/specialites/:id', authenticateToken, async (req, res) => {
   try {
-    await pool.query('DELETE FROM SPECIALITES WHERE id = ?', [req.params.id]);
+    await pool.query('DELETE FROM specialites WHERE id = ?', [req.params.id]);
     res.json({ success: true });
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
 });
@@ -413,8 +409,8 @@ router.get('/groupes', authenticateToken, async (req, res) => {
   try {
     const [rows] = await pool.query(`
       SELECT g.id, g.code, g.nom, g.capacite, g.specialite_id, s.nom as specialite
-      FROM GROUPES g
-      LEFT JOIN SPECIALITES s ON g.specialite_id = s.id
+      FROM groupes g
+      LEFT JOIN specialites s ON g.specialite_id = s.id
     `);
     res.json(rows);
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
@@ -424,14 +420,21 @@ router.post('/groupes', authenticateToken, async (req, res) => {
   const { code, nom, capacite, specialiteId } = req.body;
   try {
     const id = uuidv4();
-    await pool.query('INSERT INTO GROUPES (id, code, nom, capacite, specialite_id) VALUES (?, ?, ?, ?, ?)', [id, code, nom, capacite, specialiteId]);
-    res.json({ id, code, nom, capacite, specialiteId });
-  } catch (error) { res.status(500).json({ error: 'Server error' }); }
+    const anneeUniversitaire = req.body.anneeUniversitaire || '2024-2025';
+    await pool.query(
+      'INSERT INTO groupes (id, code, nom, capacite, specialite_id, annee_universitaire) VALUES (?, ?, ?, ?, ?, ?)',
+      [id, code, nom, capacite, specialiteId, anneeUniversitaire]
+    );
+    res.json({ id, code, nom, capacite, specialiteId, anneeUniversitaire });
+  } catch (error) {
+    console.error('Groupes POST Error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 router.delete('/groupes/:id', authenticateToken, async (req, res) => {
   try {
-    await pool.query('DELETE FROM GROUPES WHERE id = ?', [req.params.id]);
+    await pool.query('DELETE FROM groupes WHERE id = ?', [req.params.id]);
     res.json({ success: true });
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
 });
@@ -441,8 +444,8 @@ router.get('/matieres', authenticateToken, async (req, res) => {
   try {
     const [rows] = await pool.query(`
       SELECT m.id, m.code, m.nom, m.coefficient, m.semestre, m.specialite_id, s.nom as specialite
-      FROM MATIERES m
-      LEFT JOIN SPECIALITES s ON m.specialite_id = s.id
+      FROM matieres m
+      LEFT JOIN specialites s ON m.specialite_id = s.id
     `);
     res.json(rows);
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
@@ -452,14 +455,14 @@ router.post('/matieres', authenticateToken, async (req, res) => {
   const { code, nom, coefficient, semestre, specialiteId } = req.body;
   try {
     const id = uuidv4();
-    await pool.query('INSERT INTO MATIERES (id, code, nom, coefficient, semestre, specialite_id) VALUES (?, ?, ?, ?, ?, ?)', [id, code, nom, coefficient, semestre, specialiteId]);
+    await pool.query('INSERT INTO matieres (id, code, nom, coefficient, semestre, specialite_id) VALUES (?, ?, ?, ?, ?, ?)', [id, code, nom, coefficient, semestre, specialiteId]);
     res.json({ id, code, nom, coefficient, semestre, specialiteId });
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
 });
 
 router.delete('/matieres/:id', authenticateToken, async (req, res) => {
   try {
-    await pool.query('DELETE FROM MATIERES WHERE id = ?', [req.params.id]);
+    await pool.query('DELETE FROM matieres WHERE id = ?', [req.params.id]);
     res.json({ success: true });
   } catch (error) { res.status(500).json({ error: 'Server error' }); }
 });
@@ -483,9 +486,9 @@ router.get('/notes', authenticateToken, async (req, res) => {
         r.note_tp,
         r.note_exam,
         r.moyenne_finale
-      FROM STUDENTS s
-      JOIN STUDENT_GROUPE sg ON s.id = sg.student_id
-      LEFT JOIN RESULTATS r ON s.id = r.student_id AND r.matiere_id = ?
+      FROM students s
+      JOIN student_groupe sg ON s.id = sg.student_id
+      LEFT JOIN resultats r ON s.id = r.student_id AND r.matiere_id = ?
       WHERE sg.groupe_id = ?
       ORDER BY s.nom ASC, s.prenom ASC
     `, [matiereId, groupeId]);
@@ -529,23 +532,23 @@ router.post('/notes', authenticateToken, async (req, res) => {
       const valide = moyenne >= 10 ? 1 : 0;
       
       const [existing] = await connection.query(
-        'SELECT id FROM RESULTATS WHERE student_id = ? AND matiere_id = ?',
+        'SELECT id FROM resultats WHERE student_id = ? AND matiere_id = ?',
         [student_id, matiereId]
       );
 
       if (existing.length > 0) {
         await connection.query(
-          'UPDATE RESULTATS SET note_ds = ?, note_tp = ?, note_exam = ?, moyenne_finale = ?, valide = ? WHERE id = ?',
+          'UPDATE resultats SET note_ds = ?, note_tp = ?, note_exam = ?, moyenne_finale = ?, valide = ? WHERE id = ?',
           [ds, tp, exam, moyenne, valide, existing[0].id]
         );
       } else {
         const resultId = uuidv4();
-        const [matiere] = await connection.query('SELECT semestre FROM MATIERES WHERE id = ?', [matiereId]);
+        const [matiere] = await connection.query('SELECT semestre FROM matieres WHERE id = ?', [matiereId]);
         const semestre = matiere.length > 0 ? matiere[0].semestre : 1;
         const annee = "2023-2024";
 
         await connection.query(
-          'INSERT INTO RESULTATS (id, student_id, matiere_id, semestre, note_ds, note_tp, note_exam, moyenne_finale, valide, annee_universitaire) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO resultats (id, student_id, matiere_id, semestre, note_ds, note_tp, note_exam, moyenne_finale, valide, annee_universitaire) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [resultId, student_id, matiereId, semestre, ds, tp, exam, moyenne, valide, annee]
         );
       }
