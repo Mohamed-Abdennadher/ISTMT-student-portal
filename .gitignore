@@ -7,70 +7,83 @@
 Icon?
 ._*
 Thumbs.db
+ehthumbs.db
+Desktop.ini
 desktop.ini
+$RECYCLE.BIN/
 *.log
 *.swp
+*.swo
 *.bak
+*.tmp
+*.temp
+*~
 
 # ==========================================
-# 2. DEPENDENCIES (Global for all folders)
+# 2. DEPENDENCIES
 # ==========================================
-assets/
 node_modules/
 jspm_packages/
 .npm
 .eslintcache
 .stylelintcache
+.yarn/
+.pnp.*
+package-lock.json
 
 # ==========================================
 # 3. ENVIRONMENT & SECRETS
 # ==========================================
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.docker
+!.env.example
 *.pem
-backend/.env
-frontend/back_office_web/.env
-frontend/front_office_mobile/.env
+*.key
+*.crt
 
 # ==========================================
-# 4. BACKEND (Node.js)
+# 4. BACKEND (Node.js / Express)
 # ==========================================
 backend/dist/
 backend/build/
 backend/out/
 backend/coverage/
-backend/.nyc_output
-backend/uploads/
+backend/.nyc_output/
+backend/uploads/*
+!backend/uploads/.gitkeep
 
 # ==========================================
-# 5. FRONTEND WEB (React)
+# 5. FRONTEND WEB (React + Vite)
 # ==========================================
 frontend/back_office_web/build/
 frontend/back_office_web/dist/
 frontend/back_office_web/coverage/
 frontend/back_office_web/.pnp
 frontend/back_office_web/.pnp.js
+frontend/back_office_web/.cache/
 
 # ==========================================
-# 6. FRONTEND MOBILE (React Native)
+# 6. FRONTEND MOBILE (React Native / Expo)
 # ==========================================
-# General Mobile
+# General
 frontend/front_office_mobile/coverage/
 frontend/front_office_mobile/.expo/
 frontend/front_office_mobile/dist/
+frontend/front_office_mobile/web-build/
 
-# Android specifics
+# Android
+frontend/front_office_mobile/android/
+!frontend/front_office_mobile/android/app/
 frontend/front_office_mobile/android/app/build/
 frontend/front_office_mobile/android/.gradle/
 frontend/front_office_mobile/android/local.properties
 frontend/front_office_mobile/android/app/debug.keystore
 frontend/front_office_mobile/android/app/release-key.keystore
 frontend/front_office_mobile/android/app/*.iml
+frontend/front_office_mobile/android/*.iml
 
-# iOS specifics
+# iOS
 frontend/front_office_mobile/ios/build/
 frontend/front_office_mobile/ios/DerivedData/
 frontend/front_office_mobile/ios/Pods/
@@ -79,10 +92,45 @@ frontend/front_office_mobile/ios/userdata/
 frontend/front_office_mobile/ios/*.xcuserstate
 
 # ==========================================
-# 7. IDE / EDITORS
+# 7. DOCKER
 # ==========================================
-assets/
+# Don't ignore docker-compose.yml or Dockerfiles
+# But ignore runtime data
+docker-data/
+*.tar
+*.gz
+
+# ==========================================
+# 8. IDE / EDITORS
+# ==========================================
 .vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 *.sublime-project
 *.sublime-workspace
+*.iml
+*.code-workspace
+.project
+.classpath
+.settings/
+
+# ==========================================
+# 9. TESTING & COVERAGE
+# ==========================================
+coverage/
+.nyc_output/
+*.lcov
+junit.xml
+test-results/
+
+# ==========================================
+# 10. BUILD & MISC
+# ==========================================
+dist/
+build/
+out/
+*.tsbuildinfo
+.cache/
+.parcel-cache/
+assets/

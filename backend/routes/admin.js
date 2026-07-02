@@ -102,7 +102,7 @@ router.post('/inscriptions/:id/approve', authenticateToken, async (req, res) => 
 
 router.post('/inscriptions/:id/reject', authenticateToken, async (req, res) => {
   try {
-    await pool.query('UPDATE INSCRIPTIONS SET statut = "Refusée", admin_feedback = ?, updated_at = NOW() WHERE id = ?', [req.body.reason || '', req.params.id]);
+    await pool.query(' INSERT INTO INSCRIPTIONS (id, statut, admin_feedback, updated_at) VALUES (?,"rejete", ?, NOW())', [req.body.reason || '', req.params.id]);
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Server error' });

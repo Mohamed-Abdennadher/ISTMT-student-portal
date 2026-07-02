@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { GlobalHeader, SectionTitle } from '../components/PageHeader';
@@ -66,7 +68,7 @@ function formatDateShort(dateStr) {
 }
 
 // ─── VALIDATED ADMIN VIEW ────────────────────────────────────────────────────────
-function ValidatedAdminView() {
+function ValidatedAdminView({ student, anneeUniversitaire, reviewedAt, status, onRefreshGlobal }) {
   const [reclamations, setReclamations] = useState([]);
   const [reclamationCount, setReclamationCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -95,12 +97,100 @@ function ValidatedAdminView() {
     }
   };
 
-  const handleMockPdf = (docName) => {
-    Alert.alert(
-      'Téléchargement',
-      `Le document "${docName}" sera disponible prochainement.`,
-      [{ text: 'OK' }]
-    );
+  const handleGeneratePdf = async (docName) => {
+    try {
+      const isAttestation = docName === "Attestation d'Inscription";
+      const studentName = `${student?.nom || ''} ${student?.prenom || ''}`.trim() || 'Étudiant';
+      const studentCin = student?.cin || 'N/A';
+      const studentSpecialty = student?.specialty || 'N/A';
+      const studentEmail = student?.email || 'N/A';
+      
+      const htmlContent = `
+        <html>
+          <head>
+            <style>
+              body { font-family: 'Helvetica', 'Arial', sans-serif; padding: 40px; color: #333; }
+              .header { text-align: center; border-bottom: 2px solid #D32F2F; padding-bottom: 20px; margin-bottom: 30px; }
+              .logo { font-size: 24px; font-weight: bold; color: #1A237E; }
+              .university { font-size: 16px; color: #555; margin-top: 5px; }
+              .title { text-align: center; font-size: 22px; font-weight: bold; margin-bottom: 40px; text-transform: uppercase; }
+              .content { font-size: 14px; line-height: 1.6; }
+              .info-group { margin-bottom: 15px; }
+              .label { font-weight: bold; width: 150px; display: inline-block; }
+              .footer { margin-top: 60px; font-size: 12px; text-align: center; color: #777; border-top: 1px solid #ddd; padding-top: 20px; }
+              .signature-area { margin-top: 50px; text-align: right; }
+              .signature-title { font-weight: bold; }
+            </style>
+          </head>
+          <body>
+            <div class="header">
+              <div class="logo">ISTMT</div>
+              <div class="university">Institut Supérieur des Technologies Médicales de Tunis</div>
+              <div class="university">Année Universitaire ${anneeUniversitaire || new Date().getFullYear() + '/' + (new Date().getFullYear() + 1)}</div>
+            </div>
+            
+            <div class="title">${docName}</div>
+            
+            <div class="content">
+              ${isAttestation ? `
+                <p>Le Directeur de l'Institut Supérieur des Technologies Médicales de Tunis atteste par la présente que l'étudiant(e) :</p>
+              ` : `
+                <p>Dossier complet d'inscription pour l'étudiant(e) :</p>
+              `}
+              
+              <div class="info-group">
+                <span class="label">Nom et Prénom :</span> ${studentName}
+              </div>
+              <div class="info-group">
+                <span class="label">N° de CIN :</span> ${studentCin}
+              </div>
+              <div class="info-group">
+                <span class="label">Spécialité :</span> ${studentSpecialty}
+              </div>
+              <div class="info-group">
+                <span class="label">Email :</span> ${studentEmail}
+              </div>
+              <div class="info-group">
+                <span class="label">Statut :</span> Inscrit(e)
+              </div>
+              
+              ${isAttestation ? `
+                <p style="margin-top: 30px;">Est régulièrement inscrit(e) à l'établissement pour l'année universitaire en cours.</p>
+                <p>La présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.</p>
+              ` : `
+                <p style="margin-top: 30px;">Ce document récapitule les informations fournies lors de l'inscription en ligne. Il tient lieu de fiche d'inscription provisoire.</p>
+              `}
+              
+              <div class="signature-area">
+                <div class="signature-title">L'Administration</div>
+                <div style="margin-top: 20px; font-style: italic; color: #999;">[Signature Électronique]</div>
+              </div>
+            </div>
+            
+            <div class="footer">
+              Ce document est généré électroniquement via l'application mobile de l'ISTMT le ${new Date().toLocaleDateString('fr-FR')}.
+            </div>
+          </body>
+        </html>
+      `;
+
+      const { uri } = await Print.printToFileAsync({
+        html: htmlContent,
+      });
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          dialogTitle: 'Télécharger le document',
+          UTI: 'com.adobe.pdf'
+        });
+      } else {
+        Alert.alert('Erreur', "Le partage n'est pas disponible sur cet appareil");
+      }
+    } catch (error) {
+      console.error(error);
+      Alert.alert('Erreur', 'Impossible de générer le PDF');
+    }
   };
 
   const pickRecFile = async () => {
@@ -139,10 +229,15 @@ function ValidatedAdminView() {
     }
   };
 
+  const handleRefresh = async () => {
+    await loadReclamations();
+    if (onRefreshGlobal) await onRefreshGlobal();
+  };
+
   return (
     <View style={vs.container}>
       {/* ── Sticky Header ── */}
-      <GlobalHeader />
+      <GlobalHeader onRefresh={handleRefresh} />
 
       <ScrollView 
         style={vs.scroll} 
@@ -164,7 +259,7 @@ function ValidatedAdminView() {
             <Text style={vs.infoLabel}>ÉTAT D'INSCRIPTION</Text>
             <View style={vs.infoValueRow}>
               <Ionicons name="checkmark-circle" size={20} color="#16a34a" />
-              <Text style={vs.infoValueBold}> VALIDE</Text>
+              <Text style={vs.infoValueBold}> {status === 'approuve' || status === 'approved' || status === 'valide' ? 'APPROUVÉ' : 'NON VALIDE'}</Text>
             </View>
             <Text style={vs.infoSubtext}>Dossier complet</Text>
           </View>
@@ -176,7 +271,7 @@ function ValidatedAdminView() {
             <Text style={vs.infoLabel}>ANNÉE UNIVERSITAIRE</Text>
             <View style={vs.infoValueRow}>
               <Ionicons name="calendar" size={18} color="#1A237E" />
-              <Text style={vs.infoValueBold}> 2025/2026</Text>
+              <Text style={vs.infoValueBold}> {anneeUniversitaire || `${new Date().getFullYear()}/${new Date().getFullYear() + 1}`}</Text>
             </View>
             <Text style={vs.infoSubtext}>Semestres S1 & S2</Text>
           </View>
@@ -186,8 +281,8 @@ function ValidatedAdminView() {
           {/* Date de validation */}
           <View style={vs.infoRow}>
             <Text style={vs.infoLabel}>DATE DE VALIDATION</Text>
-            <Text style={vs.infoValueBold}>{formatDate(new Date().toISOString())}</Text>
-            <Text style={vs.infoSubtext}>Validation automatique</Text>
+            <Text style={vs.infoValueBold}>{formatDate(reviewedAt || new Date().toISOString())}</Text>
+            <Text style={vs.infoSubtext}>Validation par l'administration</Text>
           </View>
         </View>
 
@@ -204,7 +299,7 @@ function ValidatedAdminView() {
           </View>
 
           {/* Attestation d'Inscription */}
-          <TouchableOpacity style={vs.docCard} onPress={() => handleMockPdf("Attestation d'Inscription")}>
+          <TouchableOpacity style={vs.docCard} onPress={() => handleGeneratePdf("Attestation d'Inscription")}>
             <View style={vs.docCardLeft}>
               <View style={vs.docIcon}>
                 <Ionicons name="document-text" size={22} color="#D32F2F" />
@@ -221,7 +316,7 @@ function ValidatedAdminView() {
           </TouchableOpacity>
 
           {/* Dossier Complet d'Inscription */}
-          <TouchableOpacity style={vs.docCard} onPress={() => handleMockPdf("Dossier Complet d'Inscription")}>
+          <TouchableOpacity style={vs.docCard} onPress={() => handleGeneratePdf("Dossier Complet d'Inscription")}>
             <View style={vs.docCardLeft}>
               <View style={vs.docIcon}>
                 <Ionicons name="checkmark-circle" size={22} color="#16a34a" />
@@ -449,6 +544,8 @@ export default function InscriptionScreen() {
   const [loading, setLoading] = useState(false);
   const [statusLoading, setStatusLoading] = useState(true);
   const [adminFeedback, setAdminFeedback] = useState('');
+  const [anneeUniversitaire, setAnneeUniversitaire] = useState('');
+  const [reviewedAt, setReviewedAt] = useState(null);
   const [uploadedDocs, setUploadedDocs] = useState({});
   const [acceptedRules, setAcceptedRules] = useState(false);
 
@@ -471,6 +568,8 @@ export default function InscriptionScreen() {
       const data = await api.registration.getStatus();
       setRegistrationStatus(data.registrationStatus);
       setAdminFeedback(data.adminFeedback || '');
+      setAnneeUniversitaire(data.annee_universitaire || '');
+      setReviewedAt(data.reviewed_at || null);
       // Mark already uploaded docs
       const docMap = {};
       (data.documents || []).forEach(d => { docMap[d.type] = true; });
@@ -499,12 +598,50 @@ export default function InscriptionScreen() {
     }
   };
 
+  const handleNextStep0 = () => {
+    if (!firstName.trim() || !lastName.trim() || !birthDate.trim() || !birthPlace.trim() || !cin.trim() || !email.trim() || !phone.trim() || !address.trim()) {
+      Alert.alert('Champs obligatoires', 'Veuillez remplir tous les champs avant de continuer.');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert('Email invalide', 'Veuillez entrer une adresse email valide.');
+      return;
+    }
+    setStep(1);
+  };
+
+  const handleNextStep2 = () => {
+    const missingDocs = REQUIRED_DOCUMENTS.filter(doc => !uploadedDocs[doc.id]);
+    if (missingDocs.length > 0) {
+      Alert.alert('Documents manquants', 'Veuillez téléverser tous les documents requis avant de continuer.');
+      return;
+    }
+    setStep(3);
+  };
+
   const handleSubmit = async () => {
+    if (!firstName.trim() || !lastName.trim() || !birthDate.trim() || !birthPlace.trim() || !cin.trim() || !email.trim() || !phone.trim() || !address.trim()) {
+      Alert.alert('Erreur', 'Veuillez remplir tous les champs personnels.');
+      return;
+    }
+    const missingDocs = REQUIRED_DOCUMENTS.filter(doc => !uploadedDocs[doc.id]);
+    if (missingDocs.length > 0) {
+      Alert.alert('Erreur', 'Veuillez téléverser tous les documents requis.');
+      return;
+    }
+    
     setLoading(true);
     try {
       await api.registration.submit({
         firstName,
         lastName,
+        birthDate,
+        birthPlace,
+        cin,
+        email,
+        phone,
+        address,
         specialty: student?.specialty || '',
       });
       setRegistrationStatus('pending');
@@ -527,12 +664,12 @@ export default function InscriptionScreen() {
   // ─── VALIDATED STATE → Show rich admin view ────────────────────────────────────
   const isSuccess = ['approved', 'APPROVED', 'approuve', 'valide'].includes(registrationStatus);
   if (isSuccess) {
-    return <ValidatedAdminView student={student} />;
+    return <ValidatedAdminView student={student} anneeUniversitaire={anneeUniversitaire} reviewedAt={reviewedAt} status={registrationStatus} onRefreshGlobal={loadStatus} />;
   }
 
   // ─── PENDING / REJECTED STATE ──────────────────────────────────────────────────
-  if (['pending', 'en_attente', 'rejected', 'REJECTED', 'refuse'].includes(registrationStatus)) {
-    const isError = ['rejected', 'REJECTED', 'refuse'].includes(registrationStatus);
+  if (['pending', 'en_attente', 'rejected', 'REJECTED', 'refuse', 'rejete'].includes(registrationStatus)) {
+    const isError = ['rejected', 'REJECTED', 'refuse', 'rejete'].includes(registrationStatus);
     const isPending = ['pending', 'en_attente'].includes(registrationStatus);
 
     return (
@@ -625,7 +762,7 @@ export default function InscriptionScreen() {
               </View>
             </View>
           ))}
-          <TouchableOpacity style={styles.nextBtn} onPress={() => setStep(1)}>
+          <TouchableOpacity style={styles.nextBtn} onPress={handleNextStep0}>
             <Text style={styles.nextBtnText}>SUIVANT</Text>
             <Ionicons name="arrow-forward" size={18} color="#fff" />
           </TouchableOpacity>
@@ -706,7 +843,7 @@ export default function InscriptionScreen() {
               <Ionicons name="arrow-back" size={18} color="#64748b" />
               <Text style={styles.backBtnText}>RETOUR</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.nextBtn} onPress={() => setStep(3)}>
+            <TouchableOpacity style={styles.nextBtn} onPress={handleNextStep2}>
               <Text style={styles.nextBtnText}>SUIVANT</Text>
               <Ionicons name="arrow-forward" size={18} color="#fff" />
             </TouchableOpacity>

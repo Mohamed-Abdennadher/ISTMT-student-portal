@@ -61,7 +61,7 @@ router.post('/', authenticateToken, async (req, res) => {
 
     if (inscriptions.length > 0) {
       inscriptionId = inscriptions[0].id;
-      await pool.query('UPDATE INSCRIPTIONS SET statut = "En attente", submitted_at = NOW(), specialite_id = ? WHERE id = ?', [specialiteId, inscriptionId]);
+      await pool.query('UPDATE INSCRIPTIONS SET statut = "en_attente", submitted_at = NOW(), specialite_id = ? WHERE id = ?', [specialiteId, inscriptionId]);
       submittedAt = new Date(); // roughly NOW
     } else {
       // Create new inscription
@@ -70,7 +70,7 @@ router.post('/', authenticateToken, async (req, res) => {
       await pool.query(
         'INSERT INTO INSCRIPTIONS (id, student_id, specialite_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, ?, "en_attente", ?, NOW())', 
         [inscriptionId, req.user.studentId, specialiteId, '2023-2024']
-      );
+      ); 
     }
 
     res.status(201).json({ 
@@ -119,7 +119,7 @@ router.post('/documents', authenticateToken, upload.single('file'), async (req, 
 
       inscriptionId = uuidv4();
       await pool.query(
-        'INSERT INTO INSCRIPTIONS (id, student_id, specialite_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, ?, "Brouillon", ?, NOW())', 
+        'INSERT INTO INSCRIPTIONS (id, student_id, specialite_id, statut, annee_universitaire, submitted_at) VALUES (?, ?, ?, "en_attente", ?, NOW())', 
         [inscriptionId, req.user.studentId, specialiteId, '2023-2024']
       );
     } else {
@@ -133,7 +133,7 @@ router.post('/documents', authenticateToken, upload.single('file'), async (req, 
     } else {
       const docId = uuidv4();
       await pool.query(
-        'INSERT INTO DOCUMENTS_INSCRIPTION (id, inscription_id, document_type, file_url, statut, uploaded_at) VALUES (?, ?, ?, ?, "En attente", NOW())', 
+        'INSERT INTO DOCUMENTS_INSCRIPTION (id, inscription_id, document_type, file_url, statut, uploaded_at) VALUES (?, ?, ?, ?, "soumis", NOW())', 
         [docId, inscriptionId, documentId, fileUrl]
       );
     }
@@ -153,12 +153,12 @@ router.get('/me', authenticateToken, async (req, res) => {
 
   try {
     const [inscriptions] = await pool.query(
-      'SELECT id, statut, admin_feedback FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
+      'SELECT id, statut, admin_feedback, annee_universitaire, reviewed_at FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
       [req.user.studentId]
     );
     
     if (inscriptions.length === 0) {
-      return res.json({ id: null, statut: 'not_started', admin_feedback: '', documents: [] });
+      return res.json({ id: null, statut: 'not_started', admin_feedback: '', documents: [], annee_universitaire: '', reviewed_at: null });
     }
 
     const inscription = inscriptions[0];
@@ -171,6 +171,8 @@ router.get('/me', authenticateToken, async (req, res) => {
       id: inscription.id,
       statut: inscription.statut,
       admin_feedback: inscription.admin_feedback || '',
+      annee_universitaire: inscription.annee_universitaire || '',
+      reviewed_at: inscription.reviewed_at || null,
       documents: documents.map(d => ({
         id: d.id,
         document_type: d.document_type,

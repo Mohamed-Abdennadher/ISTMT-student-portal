@@ -39,19 +39,22 @@ router.get('/me', authenticateToken, async (req, res) => {
         a.justifie, 
         a.statut_justif,
         e.type_seance,
-        m.nom as matiere_nom
+        m.nom as matiere_nom,
+        j.statut as justif_statut
       FROM ABSENCES a
       JOIN EMPLOI_DU_TEMPS e ON a.emploi_id = e.id
       JOIN MATIERES m ON e.matiere_id = m.id
+      LEFT JOIN JUSTIFICATIFS j ON j.absence_id = a.id
       WHERE a.student_id = ?
       ORDER BY a.date_absence DESC
     `, [req.user.studentId]);
 
     const formattedAbsences = absences.map(a => ({
       id: a.id,
-      date_absence: a.date_absence ? a.date_absence.toISOString().split('T')[0] : '', // YYYY-MM-DD
+      date_absence: a.date_absence ? a.date_absence.toISOString().split('T')[0] : '',
       justifie: a.justifie === 1 || a.justifie === true,
       statut_justif: a.statut_justif,
+      justif_statut: a.justif_statut || null,
       emploi_du_temps: {
         type_seance: a.type_seance,
         matiere: { nom: a.matiere_nom }

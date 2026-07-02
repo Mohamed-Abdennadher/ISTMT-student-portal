@@ -56,7 +56,7 @@ export default function ResultatsScreen() {
 
   return (
     <View style={styles.container}>
-      <GlobalHeader />
+      <GlobalHeader onRefresh={loadResults} />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <SectionTitle badge="ÉVALUATIONS & NOTES" title="Résultats & Bulletins" icon="trophy" />
         

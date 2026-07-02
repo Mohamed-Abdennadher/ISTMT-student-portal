@@ -17,15 +17,16 @@ export default function ProfilScreen() {
   const { user, student, registrationStatus, logout } = useAuth();
   const [cardData, setCardData] = useState(null);
 
+  const fetchCard = async () => {
+    try {
+      const data = await api.student.getCard();
+      setCardData(data);
+    } catch (error) {
+      console.log('No card found or error fetching card');
+    }
+  };
+
   useEffect(() => {
-    const fetchCard = async () => {
-      try {
-        const data = await api.student.getCard();
-        setCardData(data);
-      } catch (error) {
-        console.log('No card found or error fetching card');
-      }
-    };
     fetchCard();
   }, []);
 
@@ -44,7 +45,7 @@ export default function ProfilScreen() {
 
   return (
     <View style={styles.container}>
-      <GlobalHeader />
+      <GlobalHeader onRefresh={fetchCard} />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <SectionTitle badge="MON COMPTE" title="Profil Étudiant" icon="person-circle" />
 

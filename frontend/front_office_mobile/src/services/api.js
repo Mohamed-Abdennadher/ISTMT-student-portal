@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 
 // For Android emulator use 10.0.2.2, for physical device use your PC's local IP
 const API_BASE = Platform.OS === 'android' 
-  ? 'http://192.168.100.16:5000/api' 
+  ? 'http://192.168.100.4:5000/api' 
   : 'http://localhost:5000/api';
 
 const getToken = async () => {
@@ -111,6 +111,8 @@ export const api = {
       return {
         registrationStatus: data.statut || 'not_started',
         adminFeedback: data.admin_feedback || '',
+        annee_universitaire: data.annee_universitaire || '',
+        reviewed_at: data.reviewed_at || null,
         documents: (data.documents || []).map(d => ({
           type: d.document_type,
           url: d.file_url,
@@ -149,6 +151,7 @@ export const api = {
         date: a.date_absence,
         justified: a.justifie,
         status: a.statut_justif,
+        justifStatut: a.justif_statut || null,
         type: a.emploi_du_temps ? a.emploi_du_temps.type_seance : '',
         subjectName: a.emploi_du_temps && a.emploi_du_temps.matiere ? a.emploi_du_temps.matiere.nom : '',
         subjectCode: ''

@@ -7,7 +7,9 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
-  SafeAreaView
+  SafeAreaView,
+  Modal,
+  TextInput
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
@@ -27,6 +29,13 @@ export default function SuiviAcademiqueScreen() {
   const [absences, setAbsences] = useState([]);
   const [courses, setCourses] = useState({ courses: [], library: [] });
   const [loading, setLoading] = useState(true);
+
+  // Modal states
+  const [justifModalVisible, setJustifModalVisible] = useState(false);
+  const [justifDate, setJustifDate] = useState('');
+  const [justifMotif, setJustifMotif] = useState('');
+  const [justifFile, setJustifFile] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -52,17 +61,44 @@ export default function SuiviAcademiqueScreen() {
     }
   };
 
-  const handleJustify = async (absenceId) => {
+  const handlePickDocument = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
       if (!result.canceled && result.assets?.length > 0) {
-        const file = result.assets[0];
-        await api.academic.justifyAbsence(absenceId, 'Certificat médical', file.uri, file.name);
-        Alert.alert('Succès', 'Justificatif envoyé pour vérification.');
-        loadData();
+        setJustifFile(result.assets[0]);
       }
     } catch (e) {
-      Alert.alert('Erreur', 'Échec de l\'envoi du justificatif.');
+      console.error('Doc picker error', e);
+    }
+  };
+
+  const submitJustification = async () => {
+    if (!justifMotif || !justifFile) {
+      Alert.alert('Erreur', 'Veuillez remplir le motif et sélectionner un document.');
+      return;
+    }
+
+    const targets = absences.filter(a => a.date === justifDate && (a.status === 'non_justifie' || !a.status));
+    if (targets.length === 0) {
+      Alert.alert('Information', 'Toutes les absences pour cette date sont déjà justifiées.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      for (const abs of targets) {
+        await api.academic.justifyAbsence(abs.id, justifMotif, justifFile.uri, justifFile.name);
+      }
+      Alert.alert('Succès', 'Votre justificatif a été soumis.');
+      setJustifModalVisible(false);
+      setJustifDate('');
+      setJustifMotif('');
+      setJustifFile(null);
+      loadData();
+    } catch (e) {
+      Alert.alert('Erreur', 'Impossible de soumettre le justificatif');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -72,16 +108,14 @@ export default function SuiviAcademiqueScreen() {
     return acc;
   }, {});
 
-  // Group absences by subject
-  const absencesBySubject = absences.reduce((acc, abs) => {
-    if (!acc[abs.subjectName]) {
-      acc[abs.subjectName] = 0;
-    }
-    acc[abs.subjectName]++;
+  // Group absences by date
+  const absencesByDate = absences.reduce((acc, abs) => {
+    if (!acc[abs.date]) acc[abs.date] = [];
+    acc[abs.date].push(abs);
     return acc;
   }, {});
 
-  const justifiedAbsences = absences.filter(a => a.justified || a.status === 'en_cours');
+  const sortedAbsenceDates = Object.keys(absencesByDate).sort((a, b) => new Date(b) - new Date(a));
 
   const tabs = [
     { key: 'emploi', label: 'Emploi', icon: 'calendar-outline' },
@@ -92,7 +126,7 @@ export default function SuiviAcademiqueScreen() {
   return (
     <View style={styles.container}>
       {/* ── Sticky Header ── */}
-      <GlobalHeader />
+      <GlobalHeader onRefresh={loadData} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* ── Scrollable Section Title & Tabs ── */}
@@ -175,58 +209,101 @@ export default function SuiviAcademiqueScreen() {
           {/* Absences Tab */}
           {activeTab === 'absences' && (
             <View>
-              <View style={styles.absencesHeaderRow}>
-                 <Text style={styles.sectionHeader}>DÉTAIL PAR MATIÈRE</Text>
-                 <TouchableOpacity style={styles.justifierGlobalBtn} onPress={() => Alert.alert('Information', 'Sélectionnez une absence à justifier ou uploadez un document global.')}>
-                    <Ionicons name="document-text-outline" size={16} color="#fff" />
-                    <Text style={styles.justifierGlobalBtnText}>Justifier</Text>
-                 </TouchableOpacity>
-              </View>
+              <Text style={[styles.sectionHeader, { marginBottom: 16 }]}>HISTORIQUE DES ABSENCES</Text>
 
-              {Object.keys(absencesBySubject).length === 0 ? (
+              {sortedAbsenceDates.length === 0 ? (
                 <View style={styles.emptyState}>
                   <Ionicons name="checkmark-circle-outline" size={48} color="#16a34a" />
                   <Text style={styles.emptyText}>Aucune absence enregistrée</Text>
                 </View>
               ) : (
-                Object.entries(absencesBySubject).map(([subject, count], i) => (
-                  <View key={i} style={styles.absenceSummaryCard}>
-                    <View style={styles.absenceSummaryLeft}>
-                      <View style={styles.absenceIconContainer}>
-                         <Ionicons name="alert-circle" size={20} color="#dc2626" />
-                      </View>
-                      <Text style={styles.absenceSubjectText}>{subject}</Text>
-                    </View>
-                    <View style={styles.absenceCountBadge}>
-                      <Text style={styles.absenceCountText}>{count} absence{count > 1 ? 's' : ''}</Text>
-                    </View>
-                  </View>
-                ))
-              )}
-
-              <Text style={[styles.sectionHeader, { marginTop: 24 }]}>HISTORIQUE DES JUSTIFICATIONS</Text>
-              {justifiedAbsences.length === 0 ? (
-                 <View style={styles.emptyStateBox}>
-                    <Ionicons name="folder-open-outline" size={32} color="#cbd5e1" />
-                    <Text style={styles.emptyStateBoxText}>Aucun historique de justification</Text>
-                 </View>
-              ) : (
-                 justifiedAbsences.map((abs, i) => (
-                    <View key={i} style={styles.absenceSummaryCard}>
-                      <View style={styles.absenceSummaryLeft}>
-                        <Ionicons name="document-checkmark-outline" size={20} color="#16a34a" />
-                        <View style={{marginLeft: 12}}>
-                          <Text style={styles.absenceSubjectText}>{abs.subjectName}</Text>
-                          <Text style={styles.detailText}>{new Date(abs.date).toLocaleDateString('fr-FR')}</Text>
+                sortedAbsenceDates.map((date, i) => {
+                  const absList = absencesByDate[date];
+                  const hasUnjustified = absList.some(a => a.status === 'non_justifie' || !a.status);
+                  
+                  return (
+                    <View key={i} style={styles.courseGroupCard}>
+                      <View style={[styles.courseGroupHeader, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+                        <View style={{ flex: 1, marginRight: 10 }}>
+                          <Text style={styles.courseGroupTitle}>{new Date(date).toLocaleDateString('fr-FR')}</Text>
+                          <Text style={styles.courseGroupMetaText}>{absList.length} absence{absList.length > 1 ? 's' : ''}</Text>
                         </View>
+                        <TouchableOpacity 
+                          style={[styles.justifierGlobalBtn, !hasUnjustified && { backgroundColor: '#94a3b8' }]} 
+                          onPress={() => { 
+                            if (!hasUnjustified) {
+                              Alert.alert('Information', 'Toutes les absences pour cette date sont déjà justifiées.');
+                              return;
+                            }
+                            setJustifDate(date); 
+                            setJustifModalVisible(true); 
+                          }}
+                        >
+                          <Ionicons name="document-text-outline" size={16} color="#fff" />
+                          <Text style={styles.justifierGlobalBtnText}>Justifier</Text>
+                        </TouchableOpacity>
                       </View>
-                      <View style={[styles.statusBadge, abs.justified ? styles.statusBadgeApproved : styles.statusBadgePending]}>
-                         <Text style={[styles.statusBadgeText, abs.justified ? styles.statusBadgeTextApproved : styles.statusBadgeTextPending]}>
-                           {abs.justified ? 'Approuvé' : 'En cours'}
-                         </Text>
+                      <View style={styles.courseGroupContent}>
+                        {absList.map((abs, j) => {
+                          // Determine display based on two-level status
+                          const isSubmitted = abs.status === 'justifie';
+                          let badgeLabel, badgeBg, badgeColor, iconName, iconColor, iconBg;
+
+                          if (!isSubmitted) {
+                            // Student has NOT submitted a justificatif
+                            badgeLabel = 'Non justifié';
+                            badgeBg = '#fef2f2';
+                            badgeColor = '#dc2626';
+                            iconName = 'alert-circle';
+                            iconColor = '#dc2626';
+                            iconBg = '#fee2e2';
+                          } else if (abs.justifStatut === 'accepte') {
+                            badgeLabel = 'Accepté';
+                            badgeBg = '#dcfce7';
+                            badgeColor = '#166534';
+                            iconName = 'checkmark-circle';
+                            iconColor = '#16a34a';
+                            iconBg = '#dcfce7';
+                          } else if (abs.justifStatut === 'refuse') {
+                            badgeLabel = 'Refusé';
+                            badgeBg = '#fef2f2';
+                            badgeColor = '#dc2626';
+                            iconName = 'close-circle';
+                            iconColor = '#dc2626';
+                            iconBg = '#fee2e2';
+                          } else {
+                            // en_attente (default for submitted)
+                            badgeLabel = 'En attente';
+                            badgeBg = '#fef3c7';
+                            badgeColor = '#b45309';
+                            iconName = 'time-outline';
+                            iconColor = '#d97706';
+                            iconBg = '#fef3c7';
+                          }
+
+                          return (
+                            <View key={j} style={styles.courseDocumentRow}>
+                              <View style={styles.courseDocumentLeft}>
+                                <View style={[styles.documentIconBox, { backgroundColor: iconBg }]}>
+                                  <Ionicons name={iconName} size={16} color={iconColor} />
+                                </View>
+                                <View>
+                                  <Text style={styles.documentTitle}>{abs.subjectName}</Text>
+                                  <Text style={styles.documentType}>{abs.type || 'Séance'}</Text>
+                                </View>
+                              </View>
+                              <View style={[styles.statusBadge, { backgroundColor: badgeBg }]}>
+                                <Text style={[styles.statusBadgeText, { color: badgeColor }]}>
+                                  {badgeLabel}
+                                </Text>
+                              </View>
+                            </View>
+                          );
+                        })}
                       </View>
                     </View>
-                 ))
+                  );
+                })
               )}
             </View>
           )}
@@ -282,6 +359,55 @@ export default function SuiviAcademiqueScreen() {
         </>
       )}
       </ScrollView>
+
+      {/* Justification Modal */}
+      <Modal visible={justifModalVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Justifier une absence</Text>
+              <TouchableOpacity onPress={() => setJustifModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            
+            <Text style={styles.inputLabel}>Date de l'absence</Text>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: '#1A237E', marginBottom: 12 }}>
+              {justifDate ? new Date(justifDate).toLocaleDateString('fr-FR') : ''}
+            </Text>
+            
+            <Text style={styles.inputLabel}>Motif</Text>
+            <TextInput
+              style={[styles.textInput, styles.textArea]}
+              placeholder="Ex: Certificat médical"
+              value={justifMotif}
+              onChangeText={setJustifMotif}
+              multiline
+            />
+            
+            <Text style={styles.inputLabel}>Document (PDF, JPG, etc.)</Text>
+            <TouchableOpacity style={styles.filePickerBtn} onPress={handlePickDocument}>
+              <Ionicons name="cloud-upload-outline" size={24} color="#1A237E" />
+              <Text style={styles.filePickerText}>
+                {justifFile ? justifFile.name : "Sélectionner un fichier"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={[styles.submitBtn, isSubmitting && styles.submitBtnDisabled]}
+              onPress={submitJustification}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.submitBtnText}>Soumettre</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
     </View>
   );
 }
@@ -604,5 +730,89 @@ const styles = StyleSheet.create({
   },
   downloadBtn: {
     padding: 8,
+  },
+  
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1A237E',
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+    marginBottom: 8,
+    marginTop: 12,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 14,
+    color: '#1e293b',
+    backgroundColor: '#f8fafc',
+  },
+  textArea: {
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  filePickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#1A237E',
+    borderStyle: 'dashed',
+    borderRadius: 8,
+    padding: 16,
+    justifyContent: 'center',
+    backgroundColor: '#eef2ff',
+    marginTop: 4,
+  },
+  filePickerText: {
+    color: '#1A237E',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  submitBtn: {
+    backgroundColor: '#1A237E',
+    borderRadius: 8,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+  submitBtnDisabled: {
+    backgroundColor: '#94a3b8',
+  },
+  submitBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
   },
 });

@@ -29,21 +29,39 @@ router.get('/me', authenticateToken, async (req, res) => {
 
     const student = students[0];
 
+    let registrationStatus = 'not_started';
+    const [inscriptions] = await pool.query(
+      'SELECT statut FROM INSCRIPTIONS WHERE student_id = ? ORDER BY submitted_at DESC LIMIT 1', 
+      [req.user.studentId]
+    );
+    if (inscriptions.length > 0) {
+      registrationStatus = inscriptions[0].statut;
+    }
+
     res.json({
-      id: student.id,
-      nom: student.nom,
-      prenom: student.prenom,
-      cin: student.cin,
-      email: student.email,
-      niveau_etudes: student.niveau_etudes || 'L1',
-      specialite: student.specialite_id ? {
-        id: student.specialite_id,
-        nom: student.specialite_nom
-      } : null,
-      groupe: student.groupe_id ? {
-        id: student.groupe_id,
-        nom: student.groupe_nom
-      } : null
+      user: {
+        id: req.user.id,
+        matricule: req.user.matricule,
+        role: req.user.role,
+        student_id: req.user.studentId
+      },
+      student: {
+        id: student.id,
+        nom: student.nom,
+        prenom: student.prenom,
+        cin: student.cin,
+        email: student.email,
+        niveau_etudes: student.niveau_etudes || 'L1',
+        specialite: student.specialite_id ? {
+          id: student.specialite_id,
+          nom: student.specialite_nom
+        } : null,
+        groupe: student.groupe_id ? {
+          id: student.groupe_id,
+          nom: student.groupe_nom
+        } : null
+      },
+      registrationStatus
     });
   } catch (error) {
     console.error('Students Me Error:', error);

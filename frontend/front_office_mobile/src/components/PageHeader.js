@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, NativeModules } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import NotificationsPanel from './NotificationsPanel';
 
-export function GlobalHeader() {
+export function GlobalHeader({ onRefresh }) {
   const [notifVisible, setNotifVisible] = useState(false);
 
   return (
@@ -18,9 +18,19 @@ export function GlobalHeader() {
             <Text style={styles.logoSubtitle}>ESPACE ÉTUDIANT</Text>
           </View>
         </View>
-        <TouchableOpacity style={styles.notifBtn} onPress={() => setNotifVisible(true)}>
-          <Ionicons name="notifications-outline" size={22} color="#1A237E" />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {onRefresh && (
+            <TouchableOpacity 
+              style={styles.notifBtn} 
+              onPress={onRefresh}
+            >
+              <Ionicons name="refresh" size={22} color="#1A237E" />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.notifBtn} onPress={() => setNotifVisible(true)}>
+            <Ionicons name="notifications-outline" size={22} color="#1A237E" />
+          </TouchableOpacity>
+        </View>
       </View>
       <NotificationsPanel visible={notifVisible} onClose={() => setNotifVisible(false)} />
     </>

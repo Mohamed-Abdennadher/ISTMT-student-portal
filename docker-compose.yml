@@ -1,0 +1,96 @@
+# ==================================================
+# ISTMT Student Portal — Docker Compose
+# ==================================================
+# Usage:
+#   docker-compose --env-file .env.docker up --build
+#   docker-compose --env-file .env.docker down
+#   docker-compose --env-file .env.docker down -v   (removes DB data)
+# ==================================================
+
+name: istmt-portal
+
+services:
+  # ------------------------------------------------
+  # MySQL 8.0 Database
+  # ------------------------------------------------
+  istmt-db:
+    image: mysql:8.0
+    container_name: istmt-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    ports:
+      - "3309:3309"
+    volumes:
+      - istmt-db-data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - istmt-network
+
+  # ------------------------------------------------
+  # Node.js Backend API
+  # ------------------------------------------------
+  istmt-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: istmt-backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      PORT: ${PORT}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "5000:5000"
+    volumes:
+      - backend-uploads:/app/uploads
+    depends_on:
+      istmt-db:
+        condition: service_healthy
+    networks:
+      - istmt-network
+
+  # ------------------------------------------------
+  # Vite React Back Office (Admin Panel)
+  # ------------------------------------------------
+  istmt-backoffice:
+    build:
+      context: ./frontend/back_office_web
+      dockerfile: Dockerfile
+    container_name: istmt-backoffice
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: ${VITE_API_URL}
+    ports:
+      - "5173:5173"
+    depends_on:
+      - istmt-backend
+    networks:
+      - istmt-network
+
+# ------------------------------------------------
+# Volumes
+# ------------------------------------------------
+volumes:
+  istmt-db-data:
+    driver: local
+  backend-uploads:
+    driver: local
+
+# ------------------------------------------------
+# Networks
+# ------------------------------------------------
+networks:
+  istmt-network:
+    driver: bridge

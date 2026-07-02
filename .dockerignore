@@ -1,0 +1,10 @@
+.git
+node_modules
+**/node_modules
+**/.env
+**/dist
+**/build
+**/coverage
+*.md
+assets
+frontend/front_office_mobile

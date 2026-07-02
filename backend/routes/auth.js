@@ -31,10 +31,16 @@ router.post('/login', async (req, res) => {
     // 2. Since email is in the STUDENTS table and password_hash is in USERS table, we JOIN them.
     const [users] = await pool.query(`
       SELECT u.id as user_id, u.matricule, u.password_hash, u.role, 
-             s.id as student_id, s.nom, s.prenom, s.email, s.cin
+             s.id as student_id, s.nom, s.prenom, s.email, s.cin, s.niveau_etudes,
+             g.nom as groupe_nom, g.id as groupe_id,
+             sp.nom as specialite_nom, sp.id as specialite_id
       FROM USERS u
       JOIN STUDENTS s ON u.id = s.user_id
+      LEFT JOIN STUDENT_GROUPE sg ON s.id = sg.student_id
+      LEFT JOIN GROUPES g ON sg.groupe_id = g.id
+      LEFT JOIN SPECIALITES sp ON g.specialite_id = sp.id
       WHERE s.email = ?
+      ORDER BY sg.assigned_at DESC LIMIT 1
     `, [email]);
 
     if (users.length === 0) {
@@ -70,9 +76,21 @@ router.post('/login', async (req, res) => {
       token,
       user: {
         id: user.user_id,
+        matricule: user.matricule,
         role: user.role,
         student_id: user.student_id
-      }
+      },
+      student: {
+        id: user.student_id,
+        nom: user.nom,
+        prenom: user.prenom,
+        cin: user.cin,
+        email: user.email,
+        niveau_etudes: user.niveau_etudes || 'L1',
+        specialite: user.specialite_id ? { id: user.specialite_id, nom: user.specialite_nom } : null,
+        groupe: user.groupe_id ? { id: user.groupe_id, nom: user.groupe_nom } : null
+      },
+      registrationStatus
     });
 
   } catch (error) {

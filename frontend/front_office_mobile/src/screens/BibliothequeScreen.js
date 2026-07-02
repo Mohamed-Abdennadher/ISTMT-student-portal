@@ -43,7 +43,7 @@ export default function BibliothequeScreen() {
   return (
     <View style={styles.container}>
       {/* ── Sticky Header ── */}
-      <GlobalHeader />
+      <GlobalHeader onRefresh={loadLibrary} />
 
       {library.length === 0 ? (
         <View style={styles.emptyState}>
