@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 
 // For Android emulator use 10.0.2.2, for physical device use your PC's local IP
 const API_BASE = Platform.OS === 'android' 
-  ? 'http://192.168.100.4:5000/api' 
+  ? 'http://10.114.222.43:5000/api' 
   : 'http://localhost:5000/api';
 
 const getToken = async () => {
